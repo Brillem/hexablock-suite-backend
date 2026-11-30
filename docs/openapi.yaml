@@ -1,0 +1,653 @@
+openapi: 3.1.0
+info:
+  title: HexaBlock Suite API
+  version: 0.1.0
+  description: |
+    REST API shared by the HexaBlock Suite game client and backend.
+
+    - Authentication: register and log in with a username and password; the API returns a JWT.
+    - Progress: one record per user and `gameId`. The client sends the `ProgressEntry` produced by
+      its progress model, and the server merges it into the record, keeping the best result.
+    - Leaderboard: by `gameId` for Hexa Lines and Hexa Merge, and by level for Hexa Fit and Hexa Sort.
+    - Levels: one generic schema with a section per `gameId`. Reading levels is public so the app
+      can download new levels before the player logs in.
+
+    `gameId` maps to the client's `HexaModes`: `lines` = HexaLine, `fit` = HexaFit,
+    `sort` = HexaSort, `merge` = HexaMerge.
+tags:
+  - name: auth
+  - name: progress
+  - name: leaderboard
+  - name: levels
+
+paths:
+  /auth/register:
+    post:
+      tags: [auth]
+      summary: Register a new player
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        '201':
+          description: Player created and logged in.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409':
+          description: The username is already taken.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: { code: USERNAME_TAKEN, message: The username is already taken. }
+
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Log in
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        '200':
+          description: Logged in.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401':
+          description: Wrong username or password.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: { code: INVALID_CREDENTIALS, message: Wrong username or password. }
+
+  /progress:
+    get:
+      tags: [progress]
+      summary: Get the player's progress for every game
+      operationId: getAllProgress
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: One record per game the player has progress in.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ProgressRecord' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /progress/{gameId}:
+    parameters:
+      - $ref: '#/components/parameters/GameId'
+    get:
+      tags: [progress]
+      summary: Get the player's progress for one game
+      description: Returns an empty record when the player has no progress in that game yet.
+      operationId: getProgress
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: The player's record for this game.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProgressRecord' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /progress/{gameId}/entries:
+    parameters:
+      - $ref: '#/components/parameters/GameId'
+    post:
+      tags: [progress]
+      summary: Sync progress entries
+      description: |
+        Merges one or more entries into the player's record for this game and returns the
+        merged record. Accepting several entries lets the client upload progress saved
+        while offline. Merging keeps the best result, so sending an entry twice has no effect.
+
+        | gameId | Entry type | Merge rule |
+        |---|---|---|
+        | lines, merge | score | `bestScore = max(bestScore, points)` |
+        | fit | levelRated | `levels[levelId].stars = max(stars, entry.stars)` |
+        | sort | levelCompleted | `levels[levelId].bestMoves = min(bestMoves, entry.moves)` |
+
+        The server records `achievedAt` whenever a merge improves a value.
+      operationId: syncProgress
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entries]
+              properties:
+                entries:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items: { $ref: '#/components/schemas/ProgressEntry' }
+            example:
+              entries:
+                - { type: score, points: 1840 }
+      responses:
+        '200':
+          description: The merged record.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProgressRecord' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/LevelNotFound' }
+        '422':
+          description: An entry type does not belong to this game, for example a `score` entry for `fit`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: { code: ENTRY_TYPE_MISMATCH, message: Entry type 'score' is not valid for game 'fit'. }
+
+  /leaderboard/{gameId}:
+    parameters:
+      - $ref: '#/components/parameters/GameId'
+    get:
+      tags: [leaderboard]
+      summary: Get the global leaderboard
+      description: |
+        Hexa Lines and Hexa Merge rank by game; Hexa Fit and Hexa Sort rank by level and
+        require `levelId`.
+
+        | gameId | Order |
+        |---|---|
+        | lines, merge | `bestScore` descending, then `achievedAt` ascending |
+        | fit | `stars` descending, then `achievedAt` ascending |
+        | sort | `bestMoves` ascending, then `achievedAt` ascending |
+      operationId: getLeaderboard
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: levelId
+          in: query
+          description: Required for `fit` and `sort`; rejected for `lines` and `merge`.
+          schema: { type: integer, minimum: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200':
+          description: One page of the leaderboard.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeaderboardPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/LevelNotFound' }
+
+  /levels/{levelGameId}:
+    parameters:
+      - $ref: '#/components/parameters/LevelGameId'
+    get:
+      tags: [levels]
+      summary: List level definitions
+      description: Returns the levels of a level-based game ordered by `order`.
+      operationId: listLevels
+      parameters:
+        - name: updatedSince
+          in: query
+          description: Only levels created or changed after this instant, so the client can refresh its cache.
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Level definitions.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/StoredLevel' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  /levels/{levelGameId}/{levelId}:
+    parameters:
+      - $ref: '#/components/parameters/LevelGameId'
+      - name: levelId
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [levels]
+      summary: Get one level definition
+      operationId: getLevel
+      responses:
+        '200':
+          description: The level definition.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StoredLevel' }
+        '404': { $ref: '#/components/responses/LevelNotFound' }
+    put:
+      tags: [levels]
+      summary: Create or replace a level definition
+      description: |
+        Requires a token with the `admin` role. `gameId` and `levelId` in the body must match the path.
+        The server rejects definitions that break the rules listed in each level schema.
+      operationId: putLevel
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Level' }
+      responses:
+        '200':
+          description: Level replaced.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StoredLevel' }
+        '201':
+          description: Level created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StoredLevel' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: The token does not have the `admin` role.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: { code: FORBIDDEN, message: Updating levels requires the admin role. }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: The token's subject is the user id; the server never takes the user id from the request body.
+
+  parameters:
+    GameId:
+      name: gameId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/GameId' }
+    LevelGameId:
+      name: levelGameId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/LevelGameId' }
+
+  responses:
+    ValidationError:
+      description: The request is malformed or breaks a validation rule.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: The request is not valid.
+              details:
+                - { field: fit.scoring.maxMoves, message: Must contain 3 increasing values. }
+    Unauthorized:
+      description: The token is missing, invalid or expired.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: UNAUTHORIZED, message: A valid token is required. }
+    LevelNotFound:
+      description: The level does not exist.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: LEVEL_NOT_FOUND, message: Level 'fit-99' does not exist. }
+
+  schemas:
+    GameId:
+      type: string
+      enum: [lines, fit, sort, merge]
+    LevelGameId:
+      type: string
+      enum: [fit, sort]
+      description: The games that use levels.
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details:
+              type: array
+              items:
+                type: object
+                required: [field, message]
+                properties:
+                  field: { type: string }
+                  message: { type: string }
+
+    Credentials:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 3, maxLength: 20, pattern: '^[A-Za-z0-9_]+$' }
+        password: { type: string, minLength: 8, maxLength: 72 }
+    AuthResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+          description: 'JWT to send as `Authorization: Bearer <token>`.'
+        user: { $ref: '#/components/schemas/User' }
+    User:
+      type: object
+      required: [id, username]
+      properties:
+        id: { type: string }
+        username: { type: string }
+
+    ProgressEntry:
+      description: What the client's progress model produces at the end of a game.
+      oneOf:
+        - $ref: '#/components/schemas/ScoreEntry'
+        - $ref: '#/components/schemas/LevelRatedEntry'
+        - $ref: '#/components/schemas/LevelCompletedEntry'
+      discriminator:
+        propertyName: type
+        mapping:
+          score: '#/components/schemas/ScoreEntry'
+          levelRated: '#/components/schemas/LevelRatedEntry'
+          levelCompleted: '#/components/schemas/LevelCompletedEntry'
+    ScoreEntry:
+      type: object
+      description: Hexa Lines and Hexa Merge. Sent after every game, including defeats.
+      required: [type, points]
+      additionalProperties: false
+      properties:
+        type: { const: score }
+        points: { type: integer, minimum: 0 }
+    LevelRatedEntry:
+      type: object
+      description: Hexa Fit. Sent only when the level is won.
+      required: [type, levelId, stars]
+      additionalProperties: false
+      properties:
+        type: { const: levelRated }
+        levelId: { type: integer, minimum: 1 }
+        stars: { type: integer, minimum: 1, maximum: 3 }
+    LevelCompletedEntry:
+      type: object
+      description: Hexa Sort. Sent only when the level is won.
+      required: [type, levelId, moves]
+      additionalProperties: false
+      properties:
+        type: { const: levelCompleted }
+        levelId: { type: integer, minimum: 1 }
+        moves: { type: integer, minimum: 1 }
+
+    ProgressRecord:
+      description: The player's merged progress in one game.
+      oneOf:
+        - $ref: '#/components/schemas/ScoreRecord'
+        - $ref: '#/components/schemas/FitRecord'
+        - $ref: '#/components/schemas/SortRecord'
+      discriminator:
+        propertyName: gameId
+        mapping:
+          lines: '#/components/schemas/ScoreRecord'
+          merge: '#/components/schemas/ScoreRecord'
+          fit: '#/components/schemas/FitRecord'
+          sort: '#/components/schemas/SortRecord'
+    ScoreRecord:
+      type: object
+      required: [gameId, bestScore]
+      properties:
+        gameId: { type: string, enum: [lines, merge] }
+        bestScore:
+          type: [integer, 'null']
+          minimum: 0
+          description: Null when the player has not finished a game yet.
+        achievedAt: { type: [string, 'null'], format: date-time }
+    FitRecord:
+      type: object
+      required: [gameId, levels]
+      properties:
+        gameId: { const: fit }
+        levels:
+          type: array
+          items:
+            type: object
+            required: [levelId, stars, achievedAt]
+            properties:
+              levelId: { type: integer, minimum: 1 }
+              stars: { type: integer, minimum: 1, maximum: 3 }
+              achievedAt: { type: string, format: date-time }
+    SortRecord:
+      type: object
+      required: [gameId, levels]
+      properties:
+        gameId: { const: sort }
+        levels:
+          type: array
+          items:
+            type: object
+            required: [levelId, bestMoves, achievedAt]
+            properties:
+              levelId: { type: integer, minimum: 1 }
+              bestMoves: { type: integer, minimum: 1 }
+              achievedAt: { type: string, format: date-time }
+
+    LeaderboardPage:
+      type: object
+      required: [gameId, total, items]
+      properties:
+        gameId: { $ref: '#/components/schemas/GameId' }
+        levelId: { type: integer, minimum: 1 }
+        total: { type: integer, minimum: 0 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/LeaderboardItem' }
+    LeaderboardItem:
+      type: object
+      required: [rank, username, achievedAt]
+      description: Carries `bestScore`, `stars` or `bestMoves` depending on the game.
+      properties:
+        rank: { type: integer, minimum: 1 }
+        username: { type: string }
+        bestScore: { type: integer, minimum: 0 }
+        stars: { type: integer, minimum: 1, maximum: 3 }
+        bestMoves: { type: integer, minimum: 1 }
+        achievedAt: { type: string, format: date-time }
+
+    AxialCoord:
+      type: object
+      required: [q, r]
+      additionalProperties: false
+      properties:
+        q: { type: integer }
+        r: { type: integer }
+
+    Board:
+      description: Maps to the client's `IBoardShapeSpec`.
+      oneOf:
+        - $ref: '#/components/schemas/RadiusBoard'
+        - $ref: '#/components/schemas/CustomBoard'
+      discriminator:
+        propertyName: shape
+        mapping:
+          radius: '#/components/schemas/RadiusBoard'
+          custom: '#/components/schemas/CustomBoard'
+    RadiusBoard:
+      type: object
+      description: A hexagon of the given radius. Maps to `RadiusBoardShape`.
+      required: [shape, center, radius]
+      additionalProperties: false
+      properties:
+        shape: { const: radius }
+        center: { $ref: '#/components/schemas/AxialCoord' }
+        radius: { type: integer, minimum: 1 }
+    CustomBoard:
+      type: object
+      description: An arbitrary set of cells without duplicates. Maps to `CustomBoardShape`.
+      required: [shape, cells]
+      additionalProperties: false
+      properties:
+        shape: { const: custom }
+        cells:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/AxialCoord' }
+
+    Color:
+      type: string
+      description: Fixed color catalog shared by the client and the server.
+      enum: [red, blue, green, yellow, purple, orange]
+
+    Level:
+      description: |
+        Generic level definition: a common block plus one section named after `gameId`.
+        Maps to the client's `ILevel`, `FitLevel` and `SortLevel`.
+      oneOf:
+        - $ref: '#/components/schemas/FitLevel'
+        - $ref: '#/components/schemas/SortLevel'
+      discriminator:
+        propertyName: gameId
+        mapping:
+          fit: '#/components/schemas/FitLevel'
+          sort: '#/components/schemas/SortLevel'
+    LevelCommon:
+      type: object
+      required: [schemaVersion, gameId, levelId, order, board]
+      properties:
+        schemaVersion: { const: 1 }
+        gameId: { $ref: '#/components/schemas/LevelGameId' }
+        levelId:
+          type: integer
+          minimum: 1
+          description: Stable id. Together with `gameId` it forms the client's `LevelID`; its key is `<gameId>-<levelId>`.
+        order:
+          type: integer
+          minimum: 1
+          description: Position in the level list. Changing it never affects saved progress.
+        board: { $ref: '#/components/schemas/Board' }
+    FitLevel:
+      description: |
+        Server rules beyond this schema:
+        - The board is `custom`.
+        - Piece ids are unique.
+        - The pieces' cells add up to the board's cells.
+        - `maxMoves` and `maxTimeSeconds` are strictly increasing.
+      allOf:
+        - $ref: '#/components/schemas/LevelCommon'
+        - type: object
+          required: [gameId, fit]
+          properties:
+            gameId: { const: fit }
+            fit:
+              type: object
+              required: [pieces, scoring]
+              additionalProperties: false
+              properties:
+                pieces:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [id, cells]
+                    additionalProperties: false
+                    properties:
+                      id: { type: integer, minimum: 1 }
+                      cells:
+                        type: array
+                        minItems: 1
+                        description: Cells relative to the piece anchor at (0, 0).
+                        items: { $ref: '#/components/schemas/AxialCoord' }
+                scoring:
+                  type: object
+                  description: |
+                    Thresholds from best to worst used by `FitScorePolicy`. Per dimension: at or under the
+                    first threshold = 50 points, the second = 35, the third = 20, otherwise 5. The final
+                    score is the sum (10–100). Stars on victory: 85 or more = 3, 55 or more = 2, otherwise 1.
+                  required: [maxMoves, maxTimeSeconds]
+                  additionalProperties: false
+                  properties:
+                    maxMoves:
+                      type: array
+                      minItems: 3
+                      maxItems: 3
+                      items: { type: integer, minimum: 1 }
+                    maxTimeSeconds:
+                      type: array
+                      minItems: 3
+                      maxItems: 3
+                      items: { type: integer, minimum: 1 }
+          not: { required: [sort] }
+    SortLevel:
+      description: |
+        Server rules beyond this schema:
+        - The board is `radius` with radius 2.
+        - `colors` has no duplicates.
+        - Initial stacks sit on distinct board cells, use only the level's `colors` and are never ten tiles of one color.
+      allOf:
+        - $ref: '#/components/schemas/LevelCommon'
+        - type: object
+          required: [gameId, sort]
+          properties:
+            gameId: { const: sort }
+            sort:
+              type: object
+              required: [goalsTarget, seed, colors]
+              additionalProperties: false
+              properties:
+                goalsTarget: { type: integer, minimum: 1 }
+                seed: { type: integer, description: Seed for the stack generator. }
+                colors:
+                  type: array
+                  minItems: 2
+                  uniqueItems: true
+                  items: { $ref: '#/components/schemas/Color' }
+                initialStacks:
+                  type: array
+                  default: []
+                  description: Stacks already on the board when the level starts. Maps to `ILevel.initialValues`.
+                  items:
+                    type: object
+                    required: [cell, colors]
+                    additionalProperties: false
+                    properties:
+                      cell: { $ref: '#/components/schemas/AxialCoord' }
+                      colors:
+                        type: array
+                        minItems: 1
+                        maxItems: 10
+                        description: Bottom to top. A stack holds ten tiles at most, and ten of one color would already be complete, so the server rejects that case.
+                        items: { $ref: '#/components/schemas/Color' }
+          not: { required: [fit] }
+    StoredLevel:
+      description: A level as returned by the server.
+      allOf:
+        - $ref: '#/components/schemas/Level'
+        - type: object
+          required: [updatedAt]
+          properties:
+            updatedAt: { type: string, format: date-time }
