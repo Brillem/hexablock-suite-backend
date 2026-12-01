@@ -1,4 +1,4 @@
-# HexaSuite Backend working agreements
+# HexaSuite Backend Working Agreements
 
 The team owns the design. Discuss the work with the user in Spanish. Write repository content in English, including specifications, agent instructions, code, test names, documentation, AI usage entries and commit messages. Keep existing source filenames exact when citing them. The scope of this repository is the HexaBlock Suite REST API (`hexablock-suite-backend`) built with Node.js and TypeScript.
 
