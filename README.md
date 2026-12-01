@@ -38,7 +38,15 @@ Key rules:
 
 ## Architecture
 
-_TODO: Clean Architecture layers of the backend and the embedded layer diagram._
+The backend follows four Clean Architecture layers. Dependencies point inward:
+
+1. `src/domain/` contains framework-independent entities and rules.
+2. `src/application/` contains use cases, ports and cross-cutting aspects.
+3. `src/adapters/` contains controllers, DTOs, mappers and adapter implementations.
+4. `src/infrastructure/` contains HTTP, configuration, middleware, Swagger and drivers.
+
+`src/main.ts` is the composition root. It wires the health-check driver, use case, logging
+decorator, controller and HTTP application.
 
 ## Design Patterns
 
@@ -54,11 +62,31 @@ _TODO._
 
 ## Getting Started
 
-_TODO: prerequisites, installation and the command to run the API locally._
+Prerequisites: Node.js 22.12 or later and npm.
+
+```sh
+npm ci
+```
+
+Copy `.env.example` to `.env` and set local values for the required environment variables. Start the
+development server with:
+
+```sh
+npm run dev
+```
+
+The health endpoint is available at `/health`, and the OpenAPI UI at `/api/docs`.
 
 ## Running Tests
 
-_TODO._
+Run the unit and HTTP integration tests with `npm test`, or include coverage with:
+
+```sh
+npm run test:coverage
+```
+
+Use `npm run typecheck`, `npm run lint`, `npm run check:architecture` and `npm run build` for the
+remaining local checks.
 
 ## AI Usage Documentation
 
@@ -69,7 +97,7 @@ AI tools are used in this project under mandatory documentation. See [AI_USAGE.m
 ### Commit convention
 
 Commit messages are written in English and follow [Conventional Commits](https://www.conventionalcommits.org/)
-with a scope:
+with a required English scope:
 
 ```text
 feat(progress): merge score entries into the player record
