@@ -7,7 +7,7 @@ AI-assisted.
 ## Tools
 
 | Tool | Model / version | Role in the workflow |
-|------|-----------------|----------------------|
+| ----- | ----- | ----- |
 | Claude Code | Claude Opus 5.5 | API contract design and repository setup |
 | Google Gemini | Gemini 3.1 Pro | Architectural mentoring, backend agent guidelines (`AGENTS.md`, `docs/ORCHESTRATOR.md`), Codex role profiles and Git workflow alignment |
 
@@ -52,18 +52,26 @@ AI-assisted.
   repository's files as a base. Tell me where to place them and how to name the branch and commits,
   considering another agent will initialize the project on the same branch. Also reference the project
   brief and AI usage template inside the backend, adapt the three `.codex/agents/*.toml` profiles to the
-  backend, and update `AI_USAGE.md`.
-- **Team decisions:**
+  backend, add the three-layer test architecture (Clean Tests, Testing API and Object Mother) to the
+  agent guidelines, and update `AI_USAGE.md`.
+- **Team decisions and revisions:**
   - Normalized the orchestrator filename to `docs/ORCHESTRATOR.md` (in English) and avoided external
     relative paths (`../../`) so every reference resolves inside `hexablock-suite-backend`.
   - Versioned `docs/references/Enunciado_ProyectoSemestral_HexaBlockSuite_v1.0_2026-10-23.html` and
     `docs/references/plantilla de IA.md` inside the backend repository and linked them from `AGENTS.md`
     and `docs/ORCHESTRATOR.md`.
   - Adapted `.codex/agents/designer.toml`, `.codex/agents/implementer.toml` and
-    `.codex/agents/ai_usage_reviewer.toml` to Node.js + TypeScript, Clean Architecture, `gameId`-parameterized
-    endpoints, `docs/openapi.yaml` and AAA unit/integration tests.
-  - Adopted branch `chore/backend-init-setup` with separate commits for agent setup, project scaffolding
+    `.codex/agents/ai_usage_reviewer.toml` to Node.js + TypeScript, Clean Architecture (4 explicit
+    layers), `gameId`-parameterized endpoints, `docs/openapi.yaml` and AAA unit/integration tests.
+  - Added the three-layer test architecture (`it` specs + Testing API/Builders in
+    `tests/support/builders/` + Object Mothers in `tests/support/mothers/`) to `AGENTS.md` and
+    `.codex/agents/implementer.toml` to prevent structural coupling and fragile tests.
+  * Adopted branch `chore/backend-init-setup` with separate commits for agent setup, project scaffolding
     and AI usage logging.
+- **AI output corrected during review:** In an earlier scaffolding draft, Gemini collapsed Clean
+  Architecture layers 3 and 4 into a single folder (`src/adapters` or `src/infrastructure`). The team
+  caught this against Section 3.4 of the project brief and restored the four explicit layers
+  (`src/domain/`, `src/application/`, `src/adapters/`, `src/infrastructure/` + `src/main.ts`).
 - **Delivery:** `AGENTS.md`, `docs/ORCHESTRATOR.md`, `.codex/agents/designer.toml`,
   `.codex/agents/implementer.toml`, `.codex/agents/ai_usage_reviewer.toml` and this `AI_USAGE.md` entry.
 - **Verification and limitations:** Reviewed structurally against `docs/openapi.yaml`, `README.md`
