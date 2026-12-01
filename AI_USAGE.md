@@ -45,7 +45,7 @@ AI-assisted.
 
 ### 2. Configure backend agent guidelines, orchestrator and role profiles
 
-- **Date / commit:** 2026-11-30. `chore(agents): configure backend agent workflow and orchestrator`.
+- **Date / commit:** 2026-11-30. `chore(agents): configure backend agent workflow and orchestrator` and `chore(agents): add three-layer test architecture guidelines`.
 - **Tool:** Google Gemini (Gemini 3.1 Pro).
 - **Prompt (faithful English paraphrase of successive requests):** Help me create `AGENTS.md` and an
   orchestrator guide oriented to the backend, following the semester project brief and using the client
