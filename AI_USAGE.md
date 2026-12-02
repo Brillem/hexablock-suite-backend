@@ -9,7 +9,7 @@ AI-assisted.
 | Tool | Model / version | Role in the workflow |
 | ----- | ----- | ----- |
 | Claude Code | Claude Opus 5.5 | API contract design and repository setup |
-| Google Gemini | Gemini 3.1 Pro | Architectural mentoring, backend agent guidelines (`AGENTS.md`, `docs/ORCHESTRATOR.md`), Codex role profiles and Git workflow alignment |
+| Google Gemini | Gemini 3.1 Pro | Architectural mentoring, backend class diagram design, backend agent guidelines (`AGENTS.md`, `docs/ORCHESTRATOR.md`), Codex role profiles and Git workflow alignment |
 | GitHub Copilot SDK in VS Code | gpt-6-luna | Backend scaffolding implementation, testing, validation and documentation |
 
 ## Usage log
@@ -162,3 +162,102 @@ AI-assisted.
   builders use Object Mothers for valid data, and stubs stay inside builders. Verify architecture guards
   with both allowed and forbidden imports, and confirm the exact tool/model and validation evidence
   before recording AI-assisted work.
+
+### 4. Design the backend Clean Architecture class diagram
+
+- **Date / Proposed commit:** 2026-12-01 – 2026-12-02. `docs(architecture): add backend class diagram` 
+- **Tool and model:** Google Gemini (exact model version to be confirmed against the `## Tools` table
+  before committing).
+- **Task:** Design the complete backend UML class diagram in editable `.drawio` XML format, aligned
+  with `docs/openapi.yaml`, `README.md`, the client app's partial diagram, the semester project brief
+  and the existing TypeScript scaffolding in `src/`.
+- **Prompt (faithful English paraphrase of successive requests):** Based on the client app's partial
+  diagram, the semester project brief, `README.md` and the backend repository structure, generate a
+  complete draw.io-importable class diagram for the backend following Clean Architecture and the
+  Dependency Rule strictly: color-code Domain (yellow), Application (purple, with ports, use cases
+  and aspects implementing `ICommandService`), Interface Adapters (dark blue: controllers, DTOs and
+  mappers) and Infrastructure (light blue); evaluate whether an authentication/authorization AOP
+  aspect belongs in the backend or only in the client app; include accurate method signatures,
+  attributes and relationships; and ask for source files if implementation details are missing. After
+  supplying `docs/openapi.yaml`, `README.md` and existing `src/` files, iterate on the diagram to:
+  remove large layer background boxes in favor of a color legend; make relationship lines and
+  arrowheads larger and clearer; route connectors without crossing class boxes; move repository
+  implementations into Layer 3 behind a database client interface (Option B); fit class boxes and
+  internal `<hr>` dividers cleanly; remove DDD stereotypes; and place every attribute and method on
+  its own line. Split the final XML into two parts to avoid output failures. Clarify design questions
+  regarding `User.getPasswordHash()`, `ProgressRecord.merge()`, `StoredLevel.schemaVersion` and
+  `updatedAt`, Clean Architecture layer-skipping, SQL vs. NoSQL/SQLite persistence boundaries and
+  method-level generics (`query<TRow>(sql, params)`).
+- **Team decisions and revisions:**
+  - **Backend Authorization AOP Aspect:** Confirmed that `AuthorizationCommandServiceDecorator<TCommand
+    extends IAuthorizedCommand, TResult = void>` belongs in Backend Layer 2 (Application) as the real
+    security trust boundary alongside `LoggingCommandServiceDecorator`, while `JwtAuthMiddleware` in
+    Layer 4 extracts `AuthPrincipal` from HTTP headers.
+  - **Alignment with `docs/openapi.yaml` and existing `src/` code:** Standardized on `Username`-based
+    authentication (no email), exact `HealthStatus` (`{ status: 'ok' }`), `ILoggerPort` (`info`/`error`
+    with `context`), static mapper methods matching `HealthMapper.toResponse`, all 10 use cases
+    (including `GetAllProgressUseCase`, `GetLevelUseCase` and `PutLevelUseCase`), `IRankingPolicy`
+    and `ILevelValidator<TConfig>` Strategy hierarchies, and the 7 OpenAPI domain error codes.
+  - **Persistence adapters in Layer 3 (Option B):** Following Section 3.4 of the project brief and
+    team review of Layer 4 $\rightarrow$ Layer 2 dependencies, moved `UserRepositoryAdapter`,
+    `ProgressRepositoryAdapter`, `LeaderboardRepositoryAdapter` and `LevelRepositoryAdapter` into
+    Layer 3 (Interface Adapters), implementing Layer 2 ports and depending on `IDatabaseClient`
+    (Layer 3), which is implemented by `PostgresDatabaseClient` in Layer 4 (Adapter + DIP).
+  - **Transport vs. Domain boundary (`schemaVersion`):** Kept `updatedAt: Date` in Domain
+    (`StoredLevel`) to support `updatedSince` filtering, and moved `schemaVersion: 1` exclusively to
+    Layer 3 DTOs (`LevelRequestDto`, `StoredLevelResponseDto`).
+  - **UML and visual conventions:** Removed large layer background containers in favor of a top color
+    legend, removed DDD stereotypes (`<<Entity>>`, `<<ValueObject>>`, `<<AggregateRoot>>`), enforced
+    one attribute/method per line, and routed connectors through dedicated corridors.
+- **AI output corrected during review:**
+  1. **Contract and source-file mismatch in the initial draft:** Because the initial repository archive
+     only exposed file metadata, Gemini's first `.drawio` draft invented incompatible details
+     (email-based login, `HealthStatus` with `database`/`timestamp`, `ILoggerPort.warn`, `commandName`
+     in `LoggingCommandServiceDecorator`, HTTP request/response wrappers, and missing
+     `GetAllProgressUseCase`/`GetLevelUseCase`). *How it was caught:* Gemini flagged the missing file
+     contents and the user supplied `docs/openapi.yaml`, `README.md` and the current `src/` files.
+     *How it was corrected:* Every class, DTO, error code and method signature was realigned 1-to-1
+     with the OpenAPI contract and TypeScript source files.
+  2. **Truncated XML and vertical rendering artifact in draw.io:** The second XML draft cut off
+     mid-edge (`e-l2-l1-val`) without closing tags and combined nested `swimlane` containers with
+     `parent="1"` edges and `page="1"` pagination, causing draw.io to display a giant vertical
+     transparent line. *How it was caught:* The user opened the file in draw.io and reported the visual
+     defect. *How it was corrected:* Flattened all elements to `parent="1"`, disabled page pagination
+     (`page="0"`), removed background containers and delivered complete XML.
+  3. **False-positive refusals and UML formatting defects:** Gemini triggered false-positive refusals
+     when attempting to regenerate the full diagram in one response, and its fourth draft had oversized
+     boxes with short `<hr>` dividers (missing `overflow=fill;`), unwanted DDD stereotypes, and
+     multiple attributes/methods separated by `|` on single lines. *How it was caught:* The user
+     inspected the rendered diagram in draw.io, shared screenshots (`ICommandService` and refusal
+     screens) and requested splitting the XML into two parts. *How it was corrected:* Delivered the
+     complete XML in two cleanly joinable parts with `overflow=fill;`, tightened box sizes, no DDD
+     stereotypes and one member per line.
+  4. **Serialization field placed in Domain (`schemaVersion`) and SQL-specific interface naming:**
+     Gemini initially placed `schemaVersion: 1` inside Domain `StoredLevel` and named the SQL gateway
+     `IDatabaseClient` with a `sql: string` parameter. *How it was caught:* The user questioned whether
+     `schemaVersion` belonged in the domain model and asked whether migrating to MongoDB would break
+     `IDatabaseClient`. *How it was corrected:* `schemaVersion` was moved to Layer 3 DTOs in the v5
+     XML; for `IDatabaseClient`, Gemini clarified that Layer 2 repository ports are the SQL/NoSQL
+     boundary and recommended renaming `IDatabaseClient` to `ISqlDatabaseClient` (and adapters to
+     `Sql*RepositoryAdapter`) if the team wants explicit SQL naming in the diagram.
+- **Outcome:** Produced the two-part editable `.drawio` XML (v5) covering all four Clean Architecture
+  layers, 10 use cases, 2 AOP decorators over `ICommandService`, Layer 3 repository adapters with
+  `IDatabaseClient`, Layer 4 Express/PostgreSQL/JWT/bcrypt drivers and the full Domain model aligned
+  with `docs/openapi.yaml`.
+- **Verification:** Structural alignment was reviewed in conversation against `docs/openapi.yaml` and
+  the uploaded `src/` files. Because Gemini operated without direct local repository access, local
+  XML validation, visual inspection of the assembled v5 `.drawio` file in diagrams.net, SVG/PNG
+  export and Commitlint hook checks remain to be executed by the user before committing.
+- **Limitations and open points:**
+  - The two XML parts must be concatenated manually into a single `.drawio` file and visually verified
+    in diagrams.net.
+  - Optional naming/encapsulation refinements discussed remain open for team decision before final
+    diagram freeze: renaming `IDatabaseClient` to `ISqlDatabaseClient` (and adapters to
+    `Sql*RepositoryAdapter`), and optionally replacing `User.getPasswordHash()` with
+    `verifyPassword(plainPassword, hasher)` + `toPersistence()`.
+  - No source code was modified and no automated test suite was executed during this design session.
+- **Lessons learned:** Supplying the exact OpenAPI specification and existing TypeScript files upfront
+  eliminates speculative diagram drift. In draw.io XML, flat `parent="1"` coordinates, `page="0"` and
+  `overflow=fill;` prevent divider and routing glitches, while splitting large XML outputs avoids
+  truncation. Finally, distinguishing Layer 2 repository ports (true SQL/NoSQL boundary) from a Layer
+  3 SQL client interface keeps DIP and ISP honest.
