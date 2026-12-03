@@ -8,6 +8,7 @@ const output = new Console({ stdout: process.stdout, stderr: process.stderr });
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const sourceDirectory = path.resolve(scriptDirectory, '..', 'src');
 const protectedLayers = ['domain', 'application'];
+const adapterForbiddenImports = /^(?:pg|express)(?:\/|$)/;
 const importPatterns = [
   /\b(?:import|export)\s+[^;\n]*?\sfrom\s*['"]([^'"]+)['"]/g,
   /\bimport\s*['"]([^'"]+)['"]/g,
@@ -79,6 +80,23 @@ for (const layer of protectedLayers) {
   }
 }
 
+const adapterDirectory = path.join(sourceDirectory, 'adapters');
+const adapterFiles = await findTypeScriptFiles(adapterDirectory);
+
+for (const file of adapterFiles) {
+  const source = await readFile(file, 'utf8');
+  const imports = findImports(source);
+  const relativeFile = path.relative(sourceDirectory, file);
+
+  for (const specifier of imports) {
+    if (adapterForbiddenImports.test(specifier)) {
+      violations.push(
+        `${relativeFile}: import "${specifier}" is not allowed in the adapters layer`,
+      );
+    }
+  }
+}
+
 if (violations.length > 0) {
   output.error('Clean Architecture guard failed:');
   for (const violation of violations) {
@@ -86,5 +104,7 @@ if (violations.length > 0) {
   }
   process.exitCode = 1;
 } else {
-  output.log('Clean Architecture guard passed: domain and application imports point inward.');
+  output.log(
+    'Clean Architecture guard passed: domain and application imports point inward, and adapters do not import pg or express.',
+  );
 }
