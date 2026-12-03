@@ -9,9 +9,10 @@ import { StaticHealthCheckDriver } from './infrastructure/drivers/StaticHealthCh
 import { createApp } from './infrastructure/http/app.js';
 
 const healthCheckUseCase = new HealthCheckUseCase(new StaticHealthCheckDriver());
+const logger = new ConsoleLogger();
 const healthCheckService: ICommandService<void, HealthStatus> =
-  new LoggingCommandServiceDecorator(healthCheckUseCase, new ConsoleLogger());
-const app = createApp(new HealthController(healthCheckService));
+  new LoggingCommandServiceDecorator(healthCheckUseCase, logger);
+const app = createApp(new HealthController(healthCheckService), logger);
 
 app.listen(environment.PORT, () => {
   console.info(`HexaBlock Suite API listening on port ${environment.PORT}.`);
