@@ -8,6 +8,7 @@ module.exports = {
       [
         'adapters',
         'agents',
+        'ai',
         'api',
         'auth',
         'ci',
