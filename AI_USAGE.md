@@ -262,73 +262,72 @@ AI-assisted.
   truncation. Finally, distinguishing Layer 2 repository ports (true SQL/NoSQL boundary) from a Layer
   3 SQL client interface keeps DIP and ISP honest.
 
-### 5. Implement domain errors, JWT authentication and authorization AOP foundation
+### 5. Implement provider-neutral PostgreSQL persistence for PR #1A
 
-- **Date / Commits:** 2026-12-02. The approved atomic commit sequence is:
-  1. `feat(domain): add shared game types and domain error hierarchy`
-  2. `feat(security): add authorization AOP decorator, JWT service and auth middleware`
-  3. `feat(api): map domain errors in HTTP error handler and wire logger`
-  4. `ci(quality): forbid jsonwebtoken in domain, application and adapters`
-  5. `test(security): add unit and HTTP integration tests for AOP, JWT and error handler`
-  6. `docs(docs): record domain errors, JWT and AOP foundation in AI_USAGE.md`
+- **Date / PR:** 2026-12-02 — PR #1A (`feat/core-postgres-db`); commits have not been created.
 - **Tool and model:** GitHub Copilot SDK in VS Code (`gpt-6-luna`).
-- **Task:** Implement the cross-cutting domain-error, shared-type, JWT security and authorization
-  foundation on `feat/core-errors-aop-jwt`, independently of PostgreSQL and Docker, aligned with the
-  accepted OpenAPI contract and four-layer Clean Architecture.
-- **Prompt (faithful English paraphrase):** Read `AGENTS.md`, `docs/ORCHESTRATOR.md`, `AI_USAGE.md`
-  and `docs/openapi.yaml`. Before editing, report the branch, relevant source and error-schema state,
-  exact planned files and JWT middleware behavior, then wait for explicit approval. After approval,
-  add the seven domain errors and shared types, the application authorization decorator and ports,
-  the error response DTO, JWT token service and HTTP middleware, the logger-backed error handler,
-  the architecture guard and in-memory unit/HTTP integration tests. Do not edit the OpenAPI contract,
-  implement business endpoints, touch persistence or Docker, or commit/push before approval.
-- **Team decisions and revisions:**
-  - Keep `UserRole` in its own Domain file and keep `GameTypes.ts` limited to `GameId` and
-    `LevelGameId`. `DomainError` restores its prototype with `Object.setPrototypeOf` so concrete
-    subclasses remain reliable under `instanceof`.
-  - Place `AuthorizationCommandServiceDecorator<TCommand, TResult>` in Application as a
-    Mark Seemann-style Decorator over `ICommandService`. It checks for a missing principal and an
-    unapproved role before delegating. Keep the ISP port `ILevelExistencePort` separate from level
-    CRUD.
-  - Keep JWT implementation in Infrastructure. `JwtTokenService` verifies the token at runtime,
-    including subject and role claims, while `JwtAuthMiddleware` leaves an absent header as a null
-    principal and delegates malformed, invalid or expired credentials using `next(new
-    UnauthorizedError(...))`. Do not mount authentication globally, so public routes remain usable.
-    Type the Express request principal without `any`.
-  - Make `ErrorHandlerMiddleware` the single HTTP error formatter and logger: map all seven domain
-    error types to their contract HTTP statuses and return the exact `{ error: { code, message,
-    details? } }` shape. Omit `details` when absent and include it for `ValidationError`.
-  - Follow the three-layer test architecture. Keep mocks/fakes private and readonly inside Builders;
-    specs use only Builder `given...`, `when...` and `then...` methods. Do not add trivial isolated
-    constructor or enum tests; exercise error inheritance through the decorator, JWT service and
-    HTTP error handler.
-  - Extend `scripts/check-clean-architecture.mjs` to disallow `jsonwebtoken` in Domain, Application
-    and Adapters. Leave `docs/openapi.yaml`, database files, migrations, Docker and business endpoints
-    unchanged.
-- **AI output corrected during review:** The first lint run rejected a global Express `namespace`
-  declaration under `@typescript-eslint/no-namespace`. The request typing was changed to a module
-  augmentation of `express-serve-static-core`; the final lint and typecheck both passed.
-- **Outcome:** Added the shared domain types and errors, authorization decorator and application
-  ports, JWT signing/verification and request middleware, the OpenAPI-shaped error DTO and centralized
-  HTTP error mapping, plus encapsulated unit and Supertest integration coverage. `createApp` accepts
-  an optional `ILoggerPort`; `main.ts` supplies the shared logger, preserving existing builder calls.
-  No PostgreSQL, Docker or business endpoint work was included.
+- **Task:** Implement the PostgreSQL persistence foundation, idempotent initial schema, real database
+  health check, local Docker service and PostgreSQL-backed CI integration tests on
+  `feat/core-postgres-db`, without adding provider-specific deployment configuration or business
+  repositories.
+- **Prompt (faithful English paraphrase):** Read the repository agreements, orchestrator guide, AI
+  usage log and OpenAPI contract. Before editing, report the active branch, current infrastructure
+  files, proposed file list and how unit tests would remain independent of Docker. After explicit
+  approval, implement the SQL port and PostgreSQL client, idempotent polymorphic migrations, database
+  health check, graceful HTTP/database shutdown, local PostgreSQL Compose service, CI service and
+  isolated unit/integration tests. Do not edit `docs/openapi.yaml`, add authentication or business
+  repositories, commit, push or include real credentials. During review, the user additionally required
+  the `users.role` column and SQL constraint/index refinements, private test Builder clients, a clean
+  PostgreSQL restart and final verification.
+- **Team decisions and review adjustments:**
+  - Use Option B (Adapter + DIP): `ISQLDatabaseClient` is the Layer 3 persistence boundary, while
+    `PostgresDatabaseClient` is the Layer 4 PostgreSQL adapter/Humble Object. The adapter layer does
+    not import `pg` or Express.
+  - Keep `game_id` polymorphic and unconstrained to a fixed game list. Store generic level `board` and
+    `config` values as JSONB. Make the initial DDL idempotent with `CREATE TABLE IF NOT EXISTS` and
+    `CREATE INDEX IF NOT EXISTS`, preserving OCP for new game variants.
+  - Track applied SQL files in `schema_migrations`. Execute each migration file in one
+    `ISQLDatabaseClient.query(sql)` call and insert its version afterward; do not split `BEGIN`/`COMMIT`
+    across pooled queries, which could use different `pg.Pool` connections.
+  - Add `users.role` with the `player` default and `player`/`admin` values; allow duplicate
+    `(game_id, level_order)` values and index that ordering instead. Require score and achievement
+    timestamps where specified, explicitly guard nullable level scores, and use partial leaderboard
+    indexes.
+  - Connect PostgreSQL before serving, bind the HTTP listener to `0.0.0.0`, and close the HTTP server
+    and pool on `SIGTERM`/`SIGINT`. Configure SSL for `sslmode=require` and production without
+    coupling deployment to Render or Neon-specific SDKs.
+  - Separate instant unit tests using `FakeSQLDatabaseClient` from real PostgreSQL integration tests
+    (Test Trophy). Keep fakes private behind Builders and select `tests/unit/` and `tests/integration/`
+    with separate scripts. Build the production migration entrypoint before running it in CI.
+- **AI output corrected during review:** The initial unit Builders exposed their fake database client,
+  and a spec configured that fake directly. The user identified the structural coupling; both Builders
+  now keep the client `private readonly`, expose `given...` methods, and the spec interacts only with
+  its Builder.
+- **Outcome:** Added the SQL port, pool adapter, migration runner and entrypoint, generic initial schema,
+  database-backed health driver and graceful composition-root lifecycle, local Compose PostgreSQL 16,
+  PostgreSQL CI service, architecture guard coverage, and unit/integration test support. Updated the
+  README and this usage log. `docs/openapi.yaml` was not changed; no business repositories, real
+  credentials or `render.yaml` were added. No commit or push was part of the implementation verification.
 - **Verification:**
-  - All six final commit subjects passed `echo "<message>" | npx commitlint` with exit code 0; the
-    five technical commits also passed the normal Husky/Commitlint commit hook.
-  - `npm run typecheck` passed.
-  - `npm run lint` passed.
-  - `node scripts/check-clean-architecture.mjs` passed.
-  - `npm run build` passed.
-  - `npm test` passed: 7 test files and 24 tests.
-  - `npm run test:coverage` passed: 7 test files and 24 tests; statements 82.5%, branches 76.47%,
-    functions 83.78% and lines 81.57%.
-  - `git diff --check` passed. No `.env` file or secret was found; `.env.example` is the repository's
-    existing placeholder template. `docs/openapi.yaml` was not modified.
-- **Limitations:** PostgreSQL, Docker, persistence, migrations and the `auth`, `levels`, `progress`
-  and `leaderboard` endpoints remain outside this task. Verification above is local; GitHub Actions
-  checks are reported separately after PR creation.
-- **Lessons learned:** Keep JWT libraries at the outer Infrastructure boundary, authorize commands
-  through an application decorator and a principal supplied by middleware, and let one injected
-  logger-backed HTTP handler own error formatting. Encapsulated Builders make the tests assert
-  observable behavior without coupling specs to doubles or constructors.
+  - `npm run typecheck`, `npm run lint`, `node scripts/check-clean-architecture.mjs`,
+    `npm run build` and `npm test` passed. Unit tests: 8 tests in 4 files.
+  - `npm run test:coverage` passed: 49.2% statements and 48.38% lines. There are no configured
+    coverage thresholds. The composition root and migration CLI entrypoint are excluded from the unit
+    coverage denominator; `PostgresDatabaseClient` is also excluded because its pool is exercised by
+    PostgreSQL integration tests.
+  - The initial integration run had 5 tests in 2 files. After the user's required `users.role` schema
+    test was added, the final `npm run test:integration` run passed 6 tests in 2 files against a clean
+    PostgreSQL 16 Compose database.
+  - After `docker compose down -v` and `docker compose up -d`, `npm run db:migrate` applied the schema
+    successfully. `npm run db:migrate:dev` also completed successfully against the same PostgreSQL
+    service. The integration suite verified the PostgreSQL client, migration idempotency, four initial
+    tables, `users.role` (`text NOT NULL`) and `GET /health` (200). The database indexes were inspected
+    in PostgreSQL, including both partial leaderboard indexes.
+  - `git diff --check` passed. No root `.env` file is present or listed in Git status; only the
+    placeholder `.env.example` exists, and no real credentials were added.
+- **Limitations:** Verification used the local PostgreSQL 16 Docker service, not a deployed Render or
+  Neon instance. The implementation is provider-neutral but cloud deployment was not configured or
+  tested. The implementation handoff preceded the separately approved atomic commits, push and PR steps.
+- **Lessons learned:** Keep testing doubles behind the Testing API/Builder boundary. Also verify the
+  final integration count after review adds cases, and run migrations against a clean PostgreSQL
+  volume when the initial schema changes.
