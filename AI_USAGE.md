@@ -402,3 +402,48 @@ AI-assisted.
   through an application decorator and a principal supplied by middleware, and let one injected
   logger-backed HTTP handler own error formatting. Encapsulated Builders make the tests assert
   observable behavior without coupling specs to doubles or constructors.
+
+### 7. Reintegrate `main` and fix CI validation regressions
+
+- **Date / Commits:** 2026-12-03. Merge commit `f5bc1c0` and follow-up commits:
+  `fix(quality): restore JWT architecture guard` (`1f3e596`),
+  `fix(auth): restore JWT runtime dependency` (`569612a`),
+  `chore(deps): preserve lockfile platform metadata` (`0c53ea2`) and
+  `chore(quality): accept ai commit scope` (`016da0e`).
+- **Tool and model:** GitHub Copilot coding agent; the exact model is not available in the task
+  metadata. GitHub Actions provided CI validation.
+- **Task:** Reintegrate the latest `main` changes into `feat/core-errors-aop-jwt`, repair regressions
+  identified by CI, and address the later `commit-lint` failure reported for job `144006285891`.
+- **Prompt (faithful paraphrase):** Merge the updated base branch, investigate failures in the
+  resulting CI run and correct the causes. Later, inspect the `commit-lint` job logs and fix the
+  rejected commit scope.
+- **Team decisions and revisions:**
+  - Preserve the architecture guard against JWT-library imports in Domain, Application and Adapters.
+  - Keep `jsonwebtoken` as a production dependency and retain the platform-specific `libc` metadata
+    in the lockfile.
+  - Accept `ai` in Commitlint's explicit scope allowlist so the existing `docs(ai)` subject conforms
+    without rewriting the existing commit.
+- **AI-assisted issues corrected during validation:** After the merge, CI reported that
+  `jwtProtectedLayers` and `forbiddenJwtImports` were used but undefined in
+  `scripts/check-clean-architecture.mjs`; the architecture job also failed at runtime with
+  `ReferenceError: jwtProtectedLayers is not defined`. Their declarations were restored. A later
+  Commitlint run rejected `docs(ai): preserve authentication work as entry six` because `ai` was
+  missing from the scope allowlist. The allowlist was updated to include `ai`.
+- **Outcome:** The merge and follow-up commits restored the architecture-guard declarations, the JWT
+  runtime dependency and lockfile platform metadata. The current task added the missing Commitlint
+  scope to `.commitlintrc.cjs`.
+- **Verification:**
+  - CI run `47025204510` showed the post-merge architecture guard runtime error and two ESLint
+    `no-undef` errors for the missing declarations; its `commit-lint` job passed.
+  - CI run `47033662534` passed the architecture guard and all automated-test steps, including
+    typecheck, lint, build, migration, unit tests, coverage and integration tests. Its
+    `commit-lint` job failed on the pre-fix head commit `0c53ea2`.
+  - After adding `ai`, the exact commit range used by the failing job and the rejected `docs(ai)`
+    subject both passed local Commitlint validation.
+  - `npm ci` completed with zero reported vulnerabilities, `git diff --check` passed, and the
+    secret scan found no secrets in `AI_USAGE.md`.
+- **Limitations:** The available Actions run tested commit `0c53ea2`, before the Commitlint
+  allowlist change. The corrected commit range was validated locally; a subsequent Actions result
+  for that change was not available at the time of this entry.
+- **Lessons learned:** Validate merge results with both the standalone architecture guard and ESLint,
+  and ensure explicit commit-scope allowlists cover scopes already used in repository history.
