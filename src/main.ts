@@ -8,6 +8,12 @@ import { PostgresDatabaseClient } from './infrastructure/database/PostgresDataba
 import { ConsoleLogger } from './infrastructure/drivers/ConsoleLogger.js';
 import { HealthCheckDriver } from './infrastructure/drivers/HealthCheckDriver.js';
 import { createApp } from './infrastructure/http/app.js';
+import { SQLUserRepositoryAdapter } from './adapters/persistence/sql/SQLUserRepositoryAdapter.js';
+import { RegisterUserUseCase } from './application/use-cases/RegisterUserUseCase.js';
+import { LoginUseCase } from './application/use-cases/LoginUseCase.js';
+import { AuthController } from './adapters/controllers/AuthController.js';
+import { BcryptPasswordHasher } from './infrastructure/security/BcryptPasswordHasher.js';
+import { JwtTokenService } from './infrastructure/security/JwtTokenService.js';
 
 async function startServer(): Promise<void> {
   const databaseClient = new PostgresDatabaseClient(environment.DATABASE_URL);
@@ -16,7 +22,23 @@ async function startServer(): Promise<void> {
   const healthCheckUseCase = new HealthCheckUseCase(new HealthCheckDriver(databaseClient));
   const healthCheckService: ICommandService<void, HealthStatus> =
     new LoggingCommandServiceDecorator(healthCheckUseCase, new ConsoleLogger());
-  const app = createApp(new HealthController(healthCheckService));
+  const logger = new ConsoleLogger();
+  const userRepository = new SQLUserRepositoryAdapter(databaseClient);
+  const passwordHasher = new BcryptPasswordHasher(environment.BCRYPT_SALT_ROUNDS);
+  const tokenService = new JwtTokenService(environment.JWT_SECRET);
+  const registerService = new LoggingCommandServiceDecorator(
+    new RegisterUserUseCase(userRepository, passwordHasher, tokenService),
+    logger,
+  );
+  const loginService = new LoggingCommandServiceDecorator(
+    new LoginUseCase(userRepository, passwordHasher, tokenService),
+    logger,
+  );
+  const app = createApp(
+    new HealthController(healthCheckService),
+    logger,
+    new AuthController(registerService, loginService),
+  );
   const server = app.listen(environment.PORT, '0.0.0.0', () => {
     console.info(`HexaBlock Suite API listening on port ${environment.PORT}.`);
   });
