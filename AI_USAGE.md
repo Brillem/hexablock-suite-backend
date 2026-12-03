@@ -261,3 +261,73 @@ AI-assisted.
   `overflow=fill;` prevent divider and routing glitches, while splitting large XML outputs avoids
   truncation. Finally, distinguishing Layer 2 repository ports (true SQL/NoSQL boundary) from a Layer
   3 SQL client interface keeps DIP and ISP honest.
+
+### 5. Implement provider-neutral PostgreSQL persistence for PR #1A
+
+- **Date / PR:** 2026-12-02 — PR #1A (`feat/core-postgres-db`); commits have not been created.
+- **Tool and model:** GitHub Copilot SDK in VS Code (`gpt-6-luna`).
+- **Task:** Implement the PostgreSQL persistence foundation, idempotent initial schema, real database
+  health check, local Docker service and PostgreSQL-backed CI integration tests on
+  `feat/core-postgres-db`, without adding provider-specific deployment configuration or business
+  repositories.
+- **Prompt (faithful English paraphrase):** Read the repository agreements, orchestrator guide, AI
+  usage log and OpenAPI contract. Before editing, report the active branch, current infrastructure
+  files, proposed file list and how unit tests would remain independent of Docker. After explicit
+  approval, implement the SQL port and PostgreSQL client, idempotent polymorphic migrations, database
+  health check, graceful HTTP/database shutdown, local PostgreSQL Compose service, CI service and
+  isolated unit/integration tests. Do not edit `docs/openapi.yaml`, add authentication or business
+  repositories, commit, push or include real credentials. During review, the user additionally required
+  the `users.role` column and SQL constraint/index refinements, private test Builder clients, a clean
+  PostgreSQL restart and final verification.
+- **Team decisions and review adjustments:**
+  - Use Option B (Adapter + DIP): `ISQLDatabaseClient` is the Layer 3 persistence boundary, while
+    `PostgresDatabaseClient` is the Layer 4 PostgreSQL adapter/Humble Object. The adapter layer does
+    not import `pg` or Express.
+  - Keep `game_id` polymorphic and unconstrained to a fixed game list. Store generic level `board` and
+    `config` values as JSONB. Make the initial DDL idempotent with `CREATE TABLE IF NOT EXISTS` and
+    `CREATE INDEX IF NOT EXISTS`, preserving OCP for new game variants.
+  - Track applied SQL files in `schema_migrations`. Execute each migration file in one
+    `ISQLDatabaseClient.query(sql)` call and insert its version afterward; do not split `BEGIN`/`COMMIT`
+    across pooled queries, which could use different `pg.Pool` connections.
+  - Add `users.role` with the `player` default and `player`/`admin` values; allow duplicate
+    `(game_id, level_order)` values and index that ordering instead. Require score and achievement
+    timestamps where specified, explicitly guard nullable level scores, and use partial leaderboard
+    indexes.
+  - Connect PostgreSQL before serving, bind the HTTP listener to `0.0.0.0`, and close the HTTP server
+    and pool on `SIGTERM`/`SIGINT`. Configure SSL for `sslmode=require` and production without
+    coupling deployment to Render or Neon-specific SDKs.
+  - Separate instant unit tests using `FakeSQLDatabaseClient` from real PostgreSQL integration tests
+    (Test Trophy). Keep fakes private behind Builders and select `tests/unit/` and `tests/integration/`
+    with separate scripts. Build the production migration entrypoint before running it in CI.
+- **AI output corrected during review:** The initial unit Builders exposed their fake database client,
+  and a spec configured that fake directly. The user identified the structural coupling; both Builders
+  now keep the client `private readonly`, expose `given...` methods, and the spec interacts only with
+  its Builder.
+- **Outcome:** Added the SQL port, pool adapter, migration runner and entrypoint, generic initial schema,
+  database-backed health driver and graceful composition-root lifecycle, local Compose PostgreSQL 16,
+  PostgreSQL CI service, architecture guard coverage, and unit/integration test support. Updated the
+  README and this usage log. `docs/openapi.yaml` was not changed; no business repositories, real
+  credentials or `render.yaml` were added. No commit or push was part of the implementation verification.
+- **Verification:**
+  - `npm run typecheck`, `npm run lint`, `node scripts/check-clean-architecture.mjs`,
+    `npm run build` and `npm test` passed. Unit tests: 8 tests in 4 files.
+  - `npm run test:coverage` passed: 49.2% statements and 48.38% lines. There are no configured
+    coverage thresholds. The composition root and migration CLI entrypoint are excluded from the unit
+    coverage denominator; `PostgresDatabaseClient` is also excluded because its pool is exercised by
+    PostgreSQL integration tests.
+  - The initial integration run had 5 tests in 2 files. After the user's required `users.role` schema
+    test was added, the final `npm run test:integration` run passed 6 tests in 2 files against a clean
+    PostgreSQL 16 Compose database.
+  - After `docker compose down -v` and `docker compose up -d`, `npm run db:migrate` applied the schema
+    successfully. `npm run db:migrate:dev` also completed successfully against the same PostgreSQL
+    service. The integration suite verified the PostgreSQL client, migration idempotency, four initial
+    tables, `users.role` (`text NOT NULL`) and `GET /health` (200). The database indexes were inspected
+    in PostgreSQL, including both partial leaderboard indexes.
+  - `git diff --check` passed. No root `.env` file is present or listed in Git status; only the
+    placeholder `.env.example` exists, and no real credentials were added.
+- **Limitations:** Verification used the local PostgreSQL 16 Docker service, not a deployed Render or
+  Neon instance. The implementation is provider-neutral but cloud deployment was not configured or
+  tested. The implementation handoff preceded the separately approved atomic commits, push and PR steps.
+- **Lessons learned:** Keep testing doubles behind the Testing API/Builder boundary. Also verify the
+  final integration count after review adds cases, and run migrations against a clean PostgreSQL
+  volume when the initial schema changes.

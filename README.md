@@ -45,8 +45,8 @@ The backend follows four Clean Architecture layers. Dependencies point inward:
 3. `src/adapters/` contains controllers, DTOs, mappers and adapter implementations.
 4. `src/infrastructure/` contains HTTP, configuration, middleware, Swagger and drivers.
 
-`src/main.ts` is the composition root. It wires the health-check driver, use case, logging
-decorator, controller and HTTP application.
+`src/main.ts` is the composition root. It wires the PostgreSQL client, health-check driver, use case,
+logging decorator, controller and HTTP application.
 
 ## Design Patterns
 
@@ -69,20 +69,29 @@ npm ci
 ```
 
 Copy `.env.example` to `.env` and set local values for the required environment variables. Start the
-development server with:
+local PostgreSQL service and then the development server with:
 
 ```sh
+docker compose up -d
 npm run dev
 ```
 
 The health endpoint is available at `/health`, and the OpenAPI UI at `/api/docs`.
+Apply schema migrations locally with `npm run db:migrate:dev`. In production, build the application
+and run `npm run db:migrate` before starting the server.
 
 ## Running Tests
 
-Run the unit and HTTP integration tests with `npm test`, or include coverage with:
+Run the unit tests without Docker with `npm test`, or include unit coverage with:
 
 ```sh
 npm run test:coverage
+```
+
+Integration tests use a running PostgreSQL database configured by `DATABASE_URL`:
+
+```sh
+npm run test:integration
 ```
 
 Use `npm run typecheck`, `npm run lint`, `npm run check:architecture` and `npm run build` for the
