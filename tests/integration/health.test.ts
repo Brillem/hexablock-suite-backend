@@ -1,24 +1,15 @@
-import { describe, expect, it } from 'vitest';
-import request from 'supertest';
+import { describe, it } from 'vitest';
 import { HealthCheckBuilder } from '../support/builders/HealthCheckBuilder.js';
 
-describe('GET /health', () => {
+describe('HTTP unknown routes', () => {
   it('should_return_consistent_json_error_when_route_does_not_exist', async () => {
     // Arrange
-    const app = new HealthCheckBuilder()
-      .givenHealthyStatus()
-      .buildApp();
+    const builder = new HealthCheckBuilder().givenHealthyStatus();
 
     // Act
-    const response = await request(app).get('/missing');
+    await builder.whenRequestingMissingRoute();
 
     // Assert
-    expect(response.status).toBe(404);
-    expect(response.body).toEqual({
-      error: {
-        code: 'NOT_FOUND',
-        message: 'The requested resource was not found.',
-      },
-    });
+    builder.thenNotFoundErrorIsReturned();
   });
 });

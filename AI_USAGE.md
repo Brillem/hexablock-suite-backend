@@ -447,3 +447,83 @@ AI-assisted.
   for that change was not available at the time of this entry.
 - **Lessons learned:** Validate merge results with both the standalone architecture guard and ESLint,
   and ensure explicit commit-scope allowlists cover scopes already used in repository history.
+
+### Entry #08 — Implement Authentication Endpoints and Refactor Integration Tests
+
+- **Date / Commits:** 2026-12-03. The approved atomic commit sequence is:
+  1. `feat(auth): add username value object, user entity and auth use cases`
+  2. `feat(auth): add sql user repository, bcrypt hasher and auth routes`
+  3. `ci(quality): forbid bcrypt imports outside infrastructure layer`
+  4. `test(auth): add unit and postgresql integration tests for auth endpoints`
+  5. `refactor(tests): encapsulate integration test infrastructure in builders`
+  6. `docs(docs): record auth endpoints and test refactor in AI_USAGE.md`
+  All six subjects passed `echo "<message>" | npx commitlint` with exit code 0.
+- **Tool and model:** GitHub Copilot SDK in VS Code. The exact model identifier was not available in
+  the task/session metadata.
+- **Task:** Implement `POST /auth/register` and `POST /auth/login` on `feat/auth-endpoints` using
+  the four Clean Architecture layers and the unchanged `docs/openapi.yaml` contract, then refactor
+  PostgreSQL and HTTP integration tests to use the three-layer Spec/Testing API/Object Mother
+  architecture.
+- **Prompt (faithful paraphrase):** Read `AGENTS.md`, `docs/ORCHESTRATOR.md`, `AI_USAGE.md`,
+  `docs/openapi.yaml` and the Auth classes in `docs/backend_class_diagram.drawio`. Before editing,
+  report the active branch, exact Auth HTTP contract, planned files and integration-row cleanup
+  strategy, then wait for approval. After approval, implement registration/login, BCrypt hashing,
+  JWT issuance, SQL persistence, validation and tests. The user clarified the required SQL repository
+  adapter and its PostgreSQL `23505` mapping, exact error messages, `crypto.randomUUID()` IDs and
+  backward compatibility for `createApp`. A later request required the entire integration suite to
+  put HTTP/SQL setup and assertions behind Builders and to keep the ErrorHandler/JWT middleware
+  specs unchanged. Do not edit the OpenAPI contract or levels/progress/leaderboard endpoints, and do
+  not commit or push until explicitly authorized.
+- **Team decisions and revisions:**
+  - Keep `docs/openapi.yaml` authoritative and unchanged. Validate usernames as 3–20 ASCII
+    letters/digits/underscores and passwords as 8–72 characters; return contract-shaped validation
+    details and the exact `USERNAME_TAKEN` and `INVALID_CREDENTIALS` messages.
+  - Use `bcryptjs`, a configurable salt-round count, and `crypto.randomUUID()` for new user IDs.
+    Keep `SQLUserRepositoryAdapter` dependent on `ISQLDatabaseClient`, map persisted rows to `User`,
+    and translate PostgreSQL error code `23505` into `UsernameTakenError`.
+  - Keep registration and login public, wrap their command services with logging only, and preserve
+    existing `createApp` call sites. Do not change migrations or other business endpoints.
+  - Use PostgreSQL 16 for end-to-end integration tests. Generate a unique username per test and
+    delete only those exact rows in `afterEach`; verify that cleanup leaves no matching rows.
+  - Keep integration specs limited to AAA scenario calls. `PostgresIntegrationBuilder` owns
+    dotenv/config loading, PostgreSQL connection/version verification, initial migrations,
+    Supertest requests, SQL assertions and connection cleanup. `CredentialsMother` owns valid
+    credentials and unique usernames; `HealthCheckBuilder` owns the missing-route request and
+    assertions. Preserve the existing ErrorHandler and JWT middleware specs.
+- **AI-assisted issues and corrections during review:**
+  1. The initial pre-edit file plan omitted `SQLUserRepositoryAdapter`. The user identified the
+     omission before implementation; the adapter and its unit tests were added to the approved
+     scope, including the `23505` translation.
+  2. The first architecture-guard edit placed the BCrypt import scan inside the import-boundary
+     loop, so it could fail to inspect files without a relative import. Review caught this before
+     commit; the scan was moved to its own pass across Domain, Application and Adapters, and the
+     standalone guard passed afterward.
+  3. During the integration-test refactor, `npm run typecheck` reported that `unknown` could not be
+     passed to Supertest's `send()` method in `PostgresIntegrationBuilder`. The request-body
+     parameters were narrowed to `object`; the final typecheck passed.
+  4. Review also rejected `SQLUserRepositoryAdapter.save()` returning the original entity when
+     `INSERT ... RETURNING` produced no row. The adapter now raises an explicit error instead of
+     returning a success-shaped fallback, with a focused unit test.
+- **Outcome:** Added the Auth domain model and application use cases, SQL adapter and BCrypt
+  implementation, DTOs/controller/mapper, public routes, JWT-backed registration/login composition,
+  and unit/integration coverage. Then moved PostgreSQL setup, health/auth HTTP requests, SQL checks,
+  JWT assertions and scoped cleanup behind test Builders. No production source or OpenAPI changes
+  were part of the later test-only refactor.
+- **Verification:**
+  - `npm run typecheck` passed.
+  - `npm run lint` passed.
+  - `node scripts/check-clean-architecture.mjs` passed.
+  - `npm run build` passed after the Auth implementation.
+  - `npm test` passed: 9 test files and 33 tests.
+  - `npm run test:coverage` passed: 9 test files and 33 tests; statements 52.81%, branches 48.54%,
+    functions 54.66% and lines 54.01%.
+  - `npm run test:integration` passed: 5 test files and 26 tests against a real local PostgreSQL 16
+    service. The integration setup verified the server major version, and `afterEach` verified
+    username-scoped cleanup.
+  - All six commit subjects passed Commitlint. `git diff --check` passed. `docs/openapi.yaml` and
+    the existing ErrorHandler/JWT middleware specs were not modified.
+- **Limitations:** Verification used local PostgreSQL 16, not a deployed database. No GitHub Actions
+  result is included in this entry; only the local checks above are evidenced here.
+- **Lessons learned:** Stage atomic commits around the dependency order of the Clean Architecture
+  layers, keep environment/database/HTTP details inside integration Builders, and treat cleanup as
+  an assertion rather than an unverified teardown side effect.

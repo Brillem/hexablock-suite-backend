@@ -8,8 +8,10 @@ const output = new Console({ stdout: process.stdout, stderr: process.stderr });
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const sourceDirectory = path.resolve(scriptDirectory, '..', 'src');
 const protectedLayers = ['domain', 'application'];
+const allowedBuiltinsByLayer = new Map([['application', new Set(['node:crypto'])]]);
 const jwtProtectedLayers = ['domain', 'application', 'adapters'];
 const forbiddenJwtImports = ['jsonwebtoken'];
+const forbiddenPasswordHashingImports = ['bcryptjs', 'bcrypt'];
 const adapterForbiddenImports = /^(?:pg|express)(?:\/|$)/;
 const importPatterns = [
   /\b(?:import|export)\s+[^;\n]*?\sfrom\s*['"]([^'"]+)['"]/g,
@@ -80,6 +82,9 @@ for (const layer of protectedLayers) {
 
     for (const specifier of imports) {
       if (!specifier.startsWith('.')) {
+        if (allowedBuiltinsByLayer.get(layer)?.has(specifier)) {
+          continue;
+        }
         violations.push(
           `${relativeFile}: external or non-relative import "${specifier}" is not allowed`,
         );
@@ -97,6 +102,29 @@ for (const layer of protectedLayers) {
       if (!targetIsInsideSource || !targetLayerIsAllowed) {
         violations.push(
           `${relativeFile}: import "${specifier}" crosses the ${layer} dependency boundary`,
+        );
+      }
+    }
+  }
+}
+
+for (const layer of ['domain', 'application', 'adapters']) {
+  const layerDirectory = path.join(sourceDirectory, layer);
+  const files = await findTypeScriptFiles(layerDirectory);
+
+  for (const file of files) {
+    const source = await readFile(file, 'utf8');
+    const imports = findImports(source);
+    const relativeFile = path.relative(sourceDirectory, file);
+
+    for (const specifier of imports) {
+      if (
+        forbiddenPasswordHashingImports.some(
+          (dependency) => specifier === dependency || specifier.startsWith(`${dependency}/`),
+        )
+      ) {
+        violations.push(
+          `${relativeFile}: import "${specifier}" is not allowed in ${layer}`,
         );
       }
     }
@@ -128,6 +156,6 @@ if (violations.length > 0) {
   process.exitCode = 1;
 } else {
   output.log(
-    'Clean Architecture guard passed: domain and application imports point inward, and adapters do not import pg or express.',
+    'Clean Architecture guard passed: dependencies point inward, adapters do not import pg or express, and password hashing stays outside domain, application, and adapters.',
   );
 }
