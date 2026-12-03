@@ -8,6 +8,8 @@ const output = new Console({ stdout: process.stdout, stderr: process.stderr });
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const sourceDirectory = path.resolve(scriptDirectory, '..', 'src');
 const protectedLayers = ['domain', 'application'];
+const jwtProtectedLayers = ['domain', 'application', 'adapters'];
+const forbiddenJwtImports = ['jsonwebtoken'];
 const importPatterns = [
   /\b(?:import|export)\s+[^;\n]*?\sfrom\s*['"]([^'"]+)['"]/g,
   /\bimport\s*['"]([^'"]+)['"]/g,
@@ -44,6 +46,27 @@ function relativeImportTarget(sourceFile, specifier) {
 }
 
 const violations = [];
+
+for (const layer of jwtProtectedLayers) {
+  const layerDirectory = path.join(sourceDirectory, layer);
+  const files = await findTypeScriptFiles(layerDirectory);
+
+  for (const file of files) {
+    const source = await readFile(file, 'utf8');
+    const imports = findImports(source);
+    const relativeFile = path.relative(sourceDirectory, file);
+
+    for (const specifier of imports) {
+      if (
+        forbiddenJwtImports.some(
+          (dependency) => specifier === dependency || specifier.startsWith(`${dependency}/`),
+        )
+      ) {
+        violations.push(`${relativeFile}: import "${specifier}" is not allowed in ${layer}`);
+      }
+    }
+  }
+}
 
 for (const layer of protectedLayers) {
   const layerDirectory = path.join(sourceDirectory, layer);
@@ -86,5 +109,7 @@ if (violations.length > 0) {
   }
   process.exitCode = 1;
 } else {
-  output.log('Clean Architecture guard passed: domain and application imports point inward.');
+  output.log(
+    'Clean Architecture guard passed: domain and application imports point inward; JWT imports stay in infrastructure.',
+  );
 }
