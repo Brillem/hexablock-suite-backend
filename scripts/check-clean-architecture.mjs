@@ -8,6 +8,8 @@ const output = new Console({ stdout: process.stdout, stderr: process.stderr });
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const sourceDirectory = path.resolve(scriptDirectory, '..', 'src');
 const protectedLayers = ['domain', 'application'];
+const jwtProtectedLayers = ['domain', 'application', 'adapters'];
+const forbiddenJwtImports = ['jsonwebtoken'];
 const adapterForbiddenImports = /^(?:pg|express)(?:\/|$)/;
 const importPatterns = [
   /\b(?:import|export)\s+[^;\n]*?\sfrom\s*['"]([^'"]+)['"]/g,
