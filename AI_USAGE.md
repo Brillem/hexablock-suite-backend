@@ -331,3 +331,74 @@ AI-assisted.
 - **Lessons learned:** Keep testing doubles behind the Testing API/Builder boundary. Also verify the
   final integration count after review adds cases, and run migrations against a clean PostgreSQL
   volume when the initial schema changes.
+
+### 6. Implement domain errors, JWT authentication and authorization AOP foundation
+
+- **Date / Commits:** 2026-12-02. The approved atomic commit sequence is:
+  1. `feat(domain): add shared game types and domain error hierarchy`
+  2. `feat(security): add authorization AOP decorator, JWT service and auth middleware`
+  3. `feat(api): map domain errors in HTTP error handler and wire logger`
+  4. `ci(quality): forbid jsonwebtoken in domain, application and adapters`
+  5. `test(security): add unit and HTTP integration tests for AOP, JWT and error handler`
+  6. `docs(docs): record domain errors, JWT and AOP foundation in AI_USAGE.md`
+- **Tool and model:** GitHub Copilot SDK in VS Code (`gpt-6-luna`).
+- **Task:** Implement the cross-cutting domain-error, shared-type, JWT security and authorization
+  foundation on `feat/core-errors-aop-jwt`, independently of PostgreSQL and Docker, aligned with the
+  accepted OpenAPI contract and four-layer Clean Architecture.
+- **Prompt (faithful English paraphrase):** Read `AGENTS.md`, `docs/ORCHESTRATOR.md`, `AI_USAGE.md`
+  and `docs/openapi.yaml`. Before editing, report the branch, relevant source and error-schema state,
+  exact planned files and JWT middleware behavior, then wait for explicit approval. After approval,
+  add the seven domain errors and shared types, the application authorization decorator and ports,
+  the error response DTO, JWT token service and HTTP middleware, the logger-backed error handler,
+  the architecture guard and in-memory unit/HTTP integration tests. Do not edit the OpenAPI contract,
+  implement business endpoints, touch persistence or Docker, or commit/push before approval.
+- **Team decisions and revisions:**
+  - Keep `UserRole` in its own Domain file and keep `GameTypes.ts` limited to `GameId` and
+    `LevelGameId`. `DomainError` restores its prototype with `Object.setPrototypeOf` so concrete
+    subclasses remain reliable under `instanceof`.
+  - Place `AuthorizationCommandServiceDecorator<TCommand, TResult>` in Application as a
+    Mark Seemann-style Decorator over `ICommandService`. It checks for a missing principal and an
+    unapproved role before delegating. Keep the ISP port `ILevelExistencePort` separate from level
+    CRUD.
+  - Keep JWT implementation in Infrastructure. `JwtTokenService` verifies the token at runtime,
+    including subject and role claims, while `JwtAuthMiddleware` leaves an absent header as a null
+    principal and delegates malformed, invalid or expired credentials using `next(new
+    UnauthorizedError(...))`. Do not mount authentication globally, so public routes remain usable.
+    Type the Express request principal without `any`.
+  - Make `ErrorHandlerMiddleware` the single HTTP error formatter and logger: map all seven domain
+    error types to their contract HTTP statuses and return the exact `{ error: { code, message,
+    details? } }` shape. Omit `details` when absent and include it for `ValidationError`.
+  - Follow the three-layer test architecture. Keep mocks/fakes private and readonly inside Builders;
+    specs use only Builder `given...`, `when...` and `then...` methods. Do not add trivial isolated
+    constructor or enum tests; exercise error inheritance through the decorator, JWT service and
+    HTTP error handler.
+  - Extend `scripts/check-clean-architecture.mjs` to disallow `jsonwebtoken` in Domain, Application
+    and Adapters. Leave `docs/openapi.yaml`, database files, migrations, Docker and business endpoints
+    unchanged.
+- **AI output corrected during review:** The first lint run rejected a global Express `namespace`
+  declaration under `@typescript-eslint/no-namespace`. The request typing was changed to a module
+  augmentation of `express-serve-static-core`; the final lint and typecheck both passed.
+- **Outcome:** Added the shared domain types and errors, authorization decorator and application
+  ports, JWT signing/verification and request middleware, the OpenAPI-shaped error DTO and centralized
+  HTTP error mapping, plus encapsulated unit and Supertest integration coverage. `createApp` accepts
+  an optional `ILoggerPort`; `main.ts` supplies the shared logger, preserving existing builder calls.
+  No PostgreSQL, Docker or business endpoint work was included.
+- **Verification:**
+  - All six final commit subjects passed `echo "<message>" | npx commitlint` with exit code 0; the
+    five technical commits also passed the normal Husky/Commitlint commit hook.
+  - `npm run typecheck` passed.
+  - `npm run lint` passed.
+  - `node scripts/check-clean-architecture.mjs` passed.
+  - `npm run build` passed.
+  - `npm test` passed: 7 test files and 24 tests.
+  - `npm run test:coverage` passed: 7 test files and 24 tests; statements 82.5%, branches 76.47%,
+    functions 83.78% and lines 81.57%.
+  - `git diff --check` passed. No `.env` file or secret was found; `.env.example` is the repository's
+    existing placeholder template. `docs/openapi.yaml` was not modified.
+- **Limitations:** PostgreSQL, Docker, persistence, migrations and the `auth`, `levels`, `progress`
+  and `leaderboard` endpoints remain outside this task. Verification above is local; GitHub Actions
+  checks are reported separately after PR creation.
+- **Lessons learned:** Keep JWT libraries at the outer Infrastructure boundary, authorize commands
+  through an application decorator and a principal supplied by middleware, and let one injected
+  logger-backed HTTP handler own error formatting. Encapsulated Builders make the tests assert
+  observable behavior without coupling specs to doubles or constructors.
