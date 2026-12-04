@@ -537,3 +537,85 @@ AI-assisted.
 - **Result:** Identified from the Render deploy log that all prior deployments were triggered manually by configuration updates rather than GitHub push events, pointing to either `Auto-Deploy` settings or missing GitHub App/webhook permissions on the `Brillem` repository. Presented two alternatives (native Render GitHub App vs. `RENDER_DEPLOY_HOOK_URL` secret invoked from `.github/workflows/ci.yml`), explained why a generic GitHub repository webhook would trigger unwanted deploys on feature branches, and provided the guarded `deploy-render` job, branch/commit naming and `AI_USAGE.md` entry.
 - **Team decisions and modifications:** The team selected Option B (GitHub Actions `deploy-render` job using the `RENDER_DEPLOY_HOOK_URL` repository secret) to avoid modifying repository admin permissions or installing third-party GitHub Apps on `Brillem`'s account while ensuring deployments only run on `refs/heads/main` after CI passes. _[Update this line with any manual adjustment made to the `needs:` list in `.github/workflows/ci.yml` or the final Commitlint-validated commit messages before committing.]_
 - **Verification and lessons learned / limitations:** Gemini had no direct access to the GitHub repository settings, `.github/workflows/ci.yml` job IDs or Render dashboard; therefore, the team must manually verify the exact `needs:` job names in `ci.yml`, configure `RENDER_DEPLOY_HOOK_URL` in GitHub Secrets without committing credentials, validate commit messages with `npx commitlint`, and confirm the first automated deploy and `/health` smoke test after merging to `main`.
+
+### 10. Implement Fit and Sort level endpoints
+
+- **Date / branch:** 2026-12-04 — `feat/levels-endpoints`.
+- **Task:** Implement the complete Fit and Sort level-management vertical slice for PR #4:
+  public level listing and retrieval, admin-only level creation/replacement, domain validation,
+  SQL persistence and isolated unit/PostgreSQL integration tests. Keep `docs/openapi.yaml`,
+  `migrations/001_initial_schema.sql` and prior `AI_USAGE.md` entries unchanged.
+- **Tool and model:** GitHub Copilot SDK in VS Code. The exact underlying model identifier was not
+  exposed in the available session metadata.
+- **Prompt (faithful English paraphrase):** Read the repository agreements, orchestrator guide,
+  AI usage history, OpenAPI contract and Levels classes in the backend class diagram. Before editing,
+  report the active branch, endpoint contract, file plan and test isolation design; after approval,
+  implement Levels on `feat/levels-endpoints` in four Clean Architecture layers. The user clarified
+  center-relative axial geometry, the exact six lowercase Flutter color tokens, deterministic
+  `updatedAt`, strict `updatedSince`, the validation boundaries and Builder-only test doubles.
+  Do not alter the OpenAPI contract, initial migration or AI log during implementation, and do not
+  commit or push until explicitly authorized. After review and approval, create the specified atomic
+  commits, record the work, push the branch and open a PR against `main`.
+- **Team decisions and revisions:**
+  - `RadiusBoardShape.getCells()` computes axial distance from its configured `center` with
+    `max(abs(dq), abs(dr), abs(dq + dr)) <= radius`; radius 2 yields 19 cells. Sort validation
+    checks initial stack membership against those generated cells.
+  - The `Color` type is restricted to the Flutter catalog `red`, `blue`, `green`, `yellow`,
+    `purple` and `orange`; uppercase, hexadecimal and other strings are rejected with
+    `ValidationError`.
+  - `FitLevelValidator` and `SortLevelValidator` implement `ILevelValidator<TConfig>` as
+    game-specific strategies. `ILevelRepository` extends `ILevelExistencePort` and remains
+    independent of SQL infrastructure under ISP.
+  - `SQLLevelRepositoryAdapter` is in Adapters, implements `ILevelRepository` over
+    `ISQLDatabaseClient` without importing `pg`, stores board/config as JSONB, upserts on
+    `(game_id, level_id)`, updates `updated_at`, and filters with the strict predicate
+    `updated_at > $2`.
+  - `PutLevelUseCase` checks `exists()` before saving to select creation vs replacement, and accepts
+    an injectable clock. Transport `schemaVersion: 1` stays in the Layer 3 DTOs/Mapper, not Domain.
+    The PUT command is wrapped with authorization restricted to `['admin']`.
+  - `tests/integration/levels.test.ts` depends only on `PostgresIntegrationBuilder`; that Builder
+    uses `LevelMother` for payloads, owns HTTP/JWT/database operations, and deletes and verifies
+    only level IDs inserted by each test. Unit specs call their Builders and do not access their
+    private doubles.
+  - No package manifest or test-runner configuration was changed. The integration suite was run
+    sequentially with explicit CLI worker and timeout options after the default parallel run
+    exceeded setup/test timeouts in this local environment.
+- **AI-assisted output corrected during validation:**
+  1. The initial board-shape test expected nine cells for radius 1 under an axial metric; the
+     failing unit test exposed that its expected coordinates were wrong. The expectation was
+     corrected to the seven valid cells.
+  2. A repository test Builder initially destructured `getKey()` from `StoredLevel`, losing its
+     instance receiver. Unit tests caught the resulting `this` error; the assertion now invokes
+     `getKey()` on each level instance.
+  3. The invalid-path-level-ID integration expectation initially differed from the route's actual
+     positive-integer validation message. The route now returns the specified positive-integer
+     message consistently, and the complete PostgreSQL integration suite passes.
+- **Outcome:** Added the four-layer levels API for `GET /levels/:gameId`,
+  `GET /levels/:gameId/:levelId` and `PUT /levels/:gameId/:levelId`, polymorphic Fit/Sort
+  validation, admin authorization, JSONB SQL upsert and three-level test support. The OpenAPI
+  contract and initial migration were not changed.
+- **Commits (each message was validated with `npx commitlint` and executed on this branch):**
+  1. `feat(levels): add board shapes, color catalog, validators and level use cases`
+  2. `feat(levels): add sql level repository, mapper, routes and admin aop wiring`
+  3. `test(levels): add unit tests and decoupled postgresql integration tests`
+  4. `docs(docs): record levels endpoints implementation in AI_USAGE.md`
+  No runner-configuration commit was needed because no runner configuration was changed.
+- **Verification:**
+  - `npm run typecheck` passed.
+  - `npm run lint` passed.
+  - `node scripts/check-clean-architecture.mjs` passed.
+  - `npm run build` passed.
+  - `npm test` passed: 14 files and 80 tests.
+  - `npm run test:coverage` passed: 14 files and 80 tests; statements 47.70%, branches 42.09%,
+    functions 52.76% and lines 47.37%.
+  - `npm run test:integration -- --maxWorkers=1 --hookTimeout=60000 --testTimeout=30000` passed:
+    6 files and 42 tests against local PostgreSQL 16. `PostgresIntegrationBuilder.cleanupLevels()`
+    verified after each test that only tracked level IDs were removed and no such rows remained.
+  - `git diff --check` passed. The protected OpenAPI and migration files were unchanged.
+- **Limitations:** The exact underlying model identifier was not available in session metadata.
+  Integration verification used the local PostgreSQL 16 Compose service; no deployed database was
+  tested. The initial default parallel integration run exceeded local hook/test timeouts; the
+  successful rerun used one worker and increased CLI timeouts without changing runner configuration.
+- **Lessons learned:** Test the axial distance formula against non-origin centers, keep request-shape
+  validation in the transport boundary and game rules in validator strategies, and assert scoped
+  database cleanup as part of the integration Builder rather than using broad table cleanup.
