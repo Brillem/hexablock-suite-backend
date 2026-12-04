@@ -72,3 +72,12 @@ jobs:
       - run: npm test
       - run: npm run test:coverage
       - run: npm run test:integration
+
+  deploy-render:
+    name: Trigger Render Deploy on main
+    needs: [clean-architecture-guard, automated-tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render Deploy Hook
+        run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
