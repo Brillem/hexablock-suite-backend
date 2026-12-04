@@ -17,6 +17,20 @@ import { PostgresDatabaseClient } from '../../../src/infrastructure/database/Pos
 import { createApp } from '../../../src/infrastructure/http/app.js';
 import { BcryptPasswordHasher } from '../../../src/infrastructure/security/BcryptPasswordHasher.js';
 import { JwtTokenService } from '../../../src/infrastructure/security/JwtTokenService.js';
+import { JwtAuthMiddleware } from '../../../src/infrastructure/http/middleware/jwt-auth.js';
+import { LevelController } from '../../../src/adapters/controllers/LevelController.js';
+import { SQLLevelRepositoryAdapter } from '../../../src/adapters/persistence/sql/SQLLevelRepositoryAdapter.js';
+import { ListLevelsUseCase } from '../../../src/application/use-cases/ListLevelsUseCase.js';
+import { GetLevelUseCase } from '../../../src/application/use-cases/GetLevelUseCase.js';
+import { PutLevelUseCase } from '../../../src/application/use-cases/PutLevelUseCase.js';
+import { FitLevelValidator } from '../../../src/domain/levels/FitLevelValidator.js';
+import { SortLevelValidator } from '../../../src/domain/levels/SortLevelValidator.js';
+import { AuthorizationCommandServiceDecorator } from '../../../src/application/aspects/AuthorizationCommandServiceDecorator.js';
+import { LevelMother } from '../mothers/LevelMother.js';
+import type { UserRole } from '../../../src/domain/shared/UserRole.js';
+import type { LevelRequestDto } from '../../../src/adapters/dtos/LevelRequestDto.js';
+import type { FitLevelConfig } from '../../../src/domain/levels/FitLevelConfig.js';
+import type { SortLevelConfig } from '../../../src/domain/levels/SortLevelConfig.js';
 
 interface HttpResponse {
   status: number;
@@ -28,6 +42,8 @@ interface UserRoleColumnRow {
   data_type: string;
   is_nullable: string;
 }
+
+type LevelConfig = FitLevelConfig | SortLevelConfig;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -49,6 +65,7 @@ export class PostgresIntegrationBuilder {
     error: () => undefined,
   };
   private readonly trackedUsernames = new Set<string>();
+  private readonly trackedLevels = new Map<string, { gameId: string; levelId: number }>();
   private readonly authApp: ReturnType<typeof createApp>;
   private actualDatabaseRows: Array<{ value: number }> | undefined;
   private actualMigrationRows: Array<{ count: number }> | undefined;
@@ -56,6 +73,11 @@ export class PostgresIntegrationBuilder {
   private actualUsersRoleColumn: UserRoleColumnRow[] | undefined;
   private actualHealthResponse: HttpResponse | undefined;
   private actualAuthResponse: HttpResponse | undefined;
+  private actualLevelResponse: HttpResponse | undefined;
+  private pendingLevelPayload: LevelRequestDto | undefined;
+  private levelPathOverride: { gameId: string; levelId: number } | undefined;
+  private latestPreparedUpdatedAt: string | undefined;
+  private expectedOrderedLevelIds: number[] = [];
 
   private constructor(private readonly databaseClient: PostgresDatabaseClient) {
     const userRepository = new SQLUserRepositoryAdapter(databaseClient);
@@ -69,10 +91,31 @@ export class PostgresIntegrationBuilder {
       this.logger,
     );
     const healthService = new HealthCheckUseCase(new HealthCheckDriver(databaseClient));
+    const levelRepository = new SQLLevelRepositoryAdapter(databaseClient);
+    const listLevelsService = new LoggingCommandServiceDecorator(
+      new ListLevelsUseCase(levelRepository),
+      this.logger,
+    );
+    const getLevelService = new LoggingCommandServiceDecorator(
+      new GetLevelUseCase(levelRepository),
+      this.logger,
+    );
+    const putLevelService = new LoggingCommandServiceDecorator(
+      new AuthorizationCommandServiceDecorator(
+        new PutLevelUseCase<LevelConfig>(levelRepository, [
+          new FitLevelValidator(),
+          new SortLevelValidator(),
+        ]),
+        ['admin'],
+      ),
+      this.logger,
+    );
     this.authApp = createApp(
       new HealthController(healthService),
       this.logger,
       new AuthController(registerService, loginService),
+      new LevelController(listLevelsService, getLevelService, putLevelService),
+      new JwtAuthMiddleware(this.tokenService),
     );
   }
 
@@ -277,6 +320,266 @@ export class PostgresIntegrationBuilder {
     expect(remainingRows).toEqual([{ count: 0 }]);
   }
 
+  async cleanupLevels(): Promise<void> {
+    const levels = Array.from(this.trackedLevels.values());
+    if (levels.length === 0) {
+      return;
+    }
+    const gameIds = levels.map(({ gameId }) => gameId);
+    const levelIds = levels.map(({ levelId }) => levelId);
+    await this.databaseClient.query(
+      `DELETE FROM levels
+       WHERE (game_id, level_id) IN (
+         SELECT * FROM unnest($1::text[], $2::integer[])
+       )`,
+      [gameIds, levelIds],
+    );
+    const remainingRows = await this.databaseClient.query<{ count: number }>(
+      `SELECT COUNT(*)::int AS count
+       FROM levels
+       WHERE (game_id, level_id) IN (
+         SELECT * FROM unnest($1::text[], $2::integer[])
+       )`,
+      [gameIds, levelIds],
+    );
+    expect(remainingRows).toEqual([{ count: 0 }]);
+    this.trackedLevels.clear();
+  }
+
+  givenFitLevelPayload(order = 1): this {
+    this.pendingLevelPayload = LevelMother.fitRequest({ order });
+    this.levelPathOverride = undefined;
+    return this;
+  }
+
+  givenSortLevelPayload(order = 1): this {
+    this.pendingLevelPayload = LevelMother.sortRequest({ order });
+    this.levelPathOverride = undefined;
+    return this;
+  }
+
+  givenFitLevelPayloadWithInvalidThresholds(): this {
+    const payload = LevelMother.fitRequest();
+    this.pendingLevelPayload = {
+      ...payload,
+      fit: { ...payload.fit, scoring: { ...payload.fit.scoring, maxMoves: [3, 3, 8] } },
+    };
+    return this;
+  }
+
+  givenFitLevelPayloadWithInvalidSchemaVersion(): this {
+    const payload = LevelMother.fitRequest();
+    this.pendingLevelPayload = { ...payload, schemaVersion: 2 as 1 };
+    return this;
+  }
+
+  givenSortLevelPayloadWithInvalidColor(color = 'RED'): this {
+    const payload = LevelMother.sortRequest();
+    this.pendingLevelPayload = {
+      ...payload,
+      sort: { ...payload.sort, colors: [color as (typeof payload.sort.colors)[number], 'blue'] },
+    };
+    return this;
+  }
+
+  givenMismatchedPathLevelId(): this {
+    const payload = this.requirePendingLevelPayload();
+    this.levelPathOverride = { gameId: payload.gameId, levelId: payload.levelId + 1 };
+    return this;
+  }
+
+  givenMismatchedPathGameId(): this {
+    const payload = this.requirePendingLevelPayload();
+    this.levelPathOverride = {
+      gameId: payload.gameId === 'fit' ? 'sort' : 'fit',
+      levelId: payload.levelId,
+    };
+    return this;
+  }
+
+  async givenLevelIsCreated(): Promise<this> {
+    await this.whenPuttingPreparedLevel('admin');
+    this.thenLevelResponseStatusIs(201);
+    return this;
+  }
+
+  async givenFitLevelForReplacement(): Promise<this> {
+    const payload = LevelMother.fitRequest({ order: 1 });
+    await this.whenPuttingLevel(payload, 'admin');
+    this.thenLevelResponseStatusIs(201);
+    this.pendingLevelPayload = { ...payload, order: 2 };
+    return this;
+  }
+
+  async givenLevelsForOrderedList(): Promise<this> {
+    const payloads = [
+      LevelMother.fitRequest({ order: 3 }),
+      LevelMother.fitRequest({ order: 1 }),
+      LevelMother.fitRequest({ order: 2 }),
+    ];
+    this.expectedOrderedLevelIds = payloads
+      .slice()
+      .sort((left, right) => left.order - right.order)
+      .map(({ levelId }) => levelId);
+    for (const payload of payloads) {
+      await this.whenPuttingLevel(payload, 'admin');
+      this.thenLevelResponseStatusIs(201);
+    }
+    return this;
+  }
+
+  async whenPuttingPreparedLevel(role?: UserRole): Promise<this> {
+    const payload = this.requirePendingLevelPayload();
+    return this.whenPuttingLevel(payload, role, this.levelPathOverride);
+  }
+
+  async whenPuttingLevel(
+    payload: object,
+    role?: UserRole,
+    pathOverride?: { gameId: string; levelId: number },
+  ): Promise<this> {
+    const path = pathOverride ?? this.pathFromPayload(payload);
+    let testRequest = request(this.authApp).put(`/levels/${path.gameId}/${path.levelId}`);
+    if (role !== undefined) {
+      const token = this.tokenService.sign({
+        userId: `${role}-integration-user`,
+        role,
+      });
+      testRequest = testRequest.set('authorization', `Bearer ${token}`);
+    }
+    this.actualLevelResponse = await testRequest.send(payload);
+    if (this.actualLevelResponse.status === 200 || this.actualLevelResponse.status === 201) {
+      this.trackedLevels.set(`${path.gameId}:${path.levelId}`, path);
+      if (isRecord(this.actualLevelResponse.body)
+        && typeof this.actualLevelResponse.body.updatedAt === 'string') {
+        this.latestPreparedUpdatedAt = this.actualLevelResponse.body.updatedAt;
+      }
+    }
+    return this;
+  }
+
+  async whenListingLevels(gameId: string, updatedSince?: string): Promise<this> {
+    const url = updatedSince === undefined
+      ? `/levels/${gameId}`
+      : `/levels/${gameId}?updatedSince=${encodeURIComponent(updatedSince)}`;
+    this.actualLevelResponse = await request(this.authApp).get(url);
+    return this;
+  }
+
+  async whenGettingLevel(gameId: string, levelId: number): Promise<this> {
+    this.actualLevelResponse = await request(this.authApp).get(`/levels/${gameId}/${levelId}`);
+    return this;
+  }
+
+  async whenGettingPreparedLevel(): Promise<this> {
+    const payload = this.requirePendingLevelPayload();
+    return this.whenGettingLevel(payload.gameId, payload.levelId);
+  }
+
+  async whenGettingMissingLevel(): Promise<this> {
+    return this.whenGettingLevel('fit', LevelMother.uniqueLevelId());
+  }
+
+  async whenGettingInvalidLevelId(): Promise<this> {
+    this.actualLevelResponse = await request(this.authApp).get('/levels/fit/0');
+    return this;
+  }
+
+  async whenGettingInvalidGameId(): Promise<this> {
+    this.actualLevelResponse = await request(this.authApp).get('/levels/invalid/1');
+    return this;
+  }
+
+  async whenListingPreparedFitLevels(): Promise<this> {
+    return this.whenListingLevels('fit');
+  }
+
+  async whenListingAfterLastPreparedWrite(): Promise<this> {
+    if (!this.latestPreparedUpdatedAt) {
+      throw new Error('A successful level write is required before updatedSince can be tested.');
+    }
+    return this.whenListingLevels('fit', this.latestPreparedUpdatedAt);
+  }
+
+  thenLevelResponseStatusIs(status: number): this {
+    expect(this.requireLevelResponse().status).toBe(status);
+    return this;
+  }
+
+  thenLevelValidationDetailsAre(details: Array<{ field: string; message: string }>): this {
+    const response = this.requireLevelResponse();
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'The request is not valid.',
+        details,
+      },
+    });
+    return this;
+  }
+
+  thenLevelErrorMatches(status: number, code: string): this {
+    const response = this.requireLevelResponse();
+    expect(response.status).toBe(status);
+    expect(response.body).toMatchObject({ error: { code } });
+    return this;
+  }
+
+  thenLevelResponseMatchesPayload(payload: LevelRequestDto): this {
+    const response = this.requireLevelResponse();
+    expect(response.body).toMatchObject({
+      schemaVersion: 1,
+      gameId: payload.gameId,
+      levelId: payload.levelId,
+      order: payload.order,
+      updatedAt: expect.any(String),
+    });
+    if (!isRecord(response.body) || typeof response.body.updatedAt !== 'string') {
+      throw new Error('The stored level response must contain updatedAt.');
+    }
+    expect(new Date(response.body.updatedAt).getTime()).not.toBeNaN();
+    return this;
+  }
+
+  thenPreparedLevelResponseMatchesPayload(): this {
+    return this.thenLevelResponseMatchesPayload(this.requirePendingLevelPayload());
+  }
+
+  thenPreparedLevelResponseIncludesConfig(): this {
+    const payload = this.requirePendingLevelPayload();
+    if (payload.gameId === 'fit') {
+      expect(this.requireLevelResponse().body).toMatchObject({ fit: payload.fit });
+    } else {
+      expect(this.requireLevelResponse().body).toMatchObject({ sort: payload.sort });
+    }
+    return this;
+  }
+
+  thenLevelListHasIdsInOrder(...levelIds: number[]): this {
+    const body = this.requireLevelResponse().body;
+    expect(Array.isArray(body)).toBe(true);
+    if (!Array.isArray(body)) {
+      throw new Error('The levels response must be an array.');
+    }
+    expect(body.map((level: { levelId: number }) => level.levelId)).toEqual(levelIds);
+    return this;
+  }
+
+  thenPreparedLevelsAreOrdered(): this {
+    return this.thenLevelListHasIdsInOrder(...this.expectedOrderedLevelIds);
+  }
+
+  thenLevelListIsEmpty(): this {
+    expect(this.requireLevelResponse().body).toEqual([]);
+    return this;
+  }
+
+  thenLevelResponseContainsLevelId(levelId: number): this {
+    expect(this.requireLevelResponse().body).toMatchObject({ levelId });
+    return this;
+  }
+
   private buildHealthApp() {
     const healthService = new HealthCheckUseCase(new HealthCheckDriver(this.databaseClient));
     return createApp(new HealthController(healthService), this.logger);
@@ -293,5 +596,26 @@ export class PostgresIntegrationBuilder {
       throw new Error('An auth endpoint must be requested before asserting its response.');
     }
     return this.actualAuthResponse;
+  }
+
+  private requireLevelResponse(): HttpResponse {
+    if (!this.actualLevelResponse) {
+      throw new Error('A level endpoint must be requested before asserting its response.');
+    }
+    return this.actualLevelResponse;
+  }
+
+  private requirePendingLevelPayload(): LevelRequestDto {
+    if (!this.pendingLevelPayload) {
+      throw new Error('A level payload must be prepared before the request.');
+    }
+    return this.pendingLevelPayload;
+  }
+
+  private pathFromPayload(payload: object): { gameId: string; levelId: number } {
+    if (!isRecord(payload) || typeof payload.gameId !== 'string' || typeof payload.levelId !== 'number') {
+      throw new Error('The level request payload must have gameId and levelId path values.');
+    }
+    return { gameId: payload.gameId, levelId: payload.levelId };
   }
 }
