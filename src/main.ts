@@ -14,6 +14,18 @@ import { LoginUseCase } from './application/use-cases/LoginUseCase.js';
 import { AuthController } from './adapters/controllers/AuthController.js';
 import { BcryptPasswordHasher } from './infrastructure/security/BcryptPasswordHasher.js';
 import { JwtTokenService } from './infrastructure/security/JwtTokenService.js';
+import { JwtAuthMiddleware } from './infrastructure/http/middleware/jwt-auth.js';
+import { SQLLevelRepositoryAdapter } from './adapters/persistence/sql/SQLLevelRepositoryAdapter.js';
+import { ListLevelsUseCase } from './application/use-cases/ListLevelsUseCase.js';
+import { GetLevelUseCase } from './application/use-cases/GetLevelUseCase.js';
+import { PutLevelUseCase } from './application/use-cases/PutLevelUseCase.js';
+import { FitLevelValidator } from './domain/levels/FitLevelValidator.js';
+import { SortLevelValidator } from './domain/levels/SortLevelValidator.js';
+import { LevelController } from './adapters/controllers/LevelController.js';
+import { AuthorizationCommandServiceDecorator } from './application/aspects/AuthorizationCommandServiceDecorator.js';
+import type { ILevelValidator } from './domain/levels/ILevelValidator.js';
+import type { FitLevelConfig } from './domain/levels/FitLevelConfig.js';
+import type { SortLevelConfig } from './domain/levels/SortLevelConfig.js';
 
 async function startServer(): Promise<void> {
   const databaseClient = new PostgresDatabaseClient(environment.DATABASE_URL);
@@ -34,10 +46,32 @@ async function startServer(): Promise<void> {
     new LoginUseCase(userRepository, passwordHasher, tokenService),
     logger,
   );
+  const levelRepository = new SQLLevelRepositoryAdapter(databaseClient);
+  const listLevelsService = new LoggingCommandServiceDecorator(
+    new ListLevelsUseCase(levelRepository),
+    logger,
+  );
+  const getLevelService = new LoggingCommandServiceDecorator(
+    new GetLevelUseCase(levelRepository),
+    logger,
+  );
+  const levelValidators: ILevelValidator<unknown>[] = [
+    new FitLevelValidator(),
+    new SortLevelValidator(),
+  ];
+  const putLevelService = new LoggingCommandServiceDecorator(
+    new AuthorizationCommandServiceDecorator(
+      new PutLevelUseCase<FitLevelConfig | SortLevelConfig>(levelRepository, levelValidators),
+      ['admin'],
+    ),
+    logger,
+  );
   const app = createApp(
     new HealthController(healthCheckService),
     logger,
     new AuthController(registerService, loginService),
+    new LevelController(listLevelsService, getLevelService, putLevelService),
+    new JwtAuthMiddleware(tokenService),
   );
   const server = app.listen(environment.PORT, '0.0.0.0', () => {
     console.info(`HexaBlock Suite API listening on port ${environment.PORT}.`);

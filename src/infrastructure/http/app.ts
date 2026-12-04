@@ -8,11 +8,16 @@ import { createHealthRoutes } from './routes/health.routes.js';
 import { createAuthRoutes } from './routes/auth.routes.js';
 import { configureSwagger } from './swagger.js';
 import type { AuthController } from '../../adapters/controllers/AuthController.js';
+import type { LevelController } from '../../adapters/controllers/LevelController.js';
+import type { JwtAuthMiddleware } from './middleware/jwt-auth.js';
+import { createLevelsRoutes } from './routes/levels.routes.js';
 
 export function createApp(
   healthController: HealthController,
   logger: ILoggerPort = new ConsoleLogger(),
   authController?: AuthController,
+  levelController?: LevelController,
+  levelAuthMiddleware?: JwtAuthMiddleware,
 ): express.Express {
   const app = express();
 
@@ -20,6 +25,9 @@ export function createApp(
   app.use(createHealthRoutes(healthController));
   if (authController) {
     app.use(createAuthRoutes(authController));
+  }
+  if (levelController && levelAuthMiddleware) {
+    app.use(createLevelsRoutes(levelController, levelAuthMiddleware));
   }
   configureSwagger(app);
   app.use(notFoundHandler);
