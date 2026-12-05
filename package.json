@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run tests/unit",
-    "test:integration": "vitest run tests/integration",
+    "test:integration": "vitest run tests/integration --no-file-parallelism",
     "test:coverage": "vitest run --coverage tests/unit",
     "check:architecture": "node scripts/check-clean-architecture.mjs",
     "prepare": "husky"
