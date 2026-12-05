@@ -693,3 +693,40 @@ AI-assisted.
   keep SQL responsible for deterministic ordered persistence. Encapsulate HTTP/database setup in a
   dedicated integration Builder and verify selective cleanup rather than relying on broad table
   teardown.
+
+### Entry #12 — Prevent shared PostgreSQL integration test races
+
+- **Date / branch / PR:** `2026-12-05` — `feat/progress-endpoints` — PR #8.
+- **Task:** Diagnose and fix the `automated-tests` failure where the existing level-list
+  integration test received HTTP 500 while the new progress integration suite ran against the
+  same PostgreSQL database.
+- **Tool and model:** GitHub Copilot SDK in VS Code; the exact model was not exposed in the
+  available session metadata.
+- **Prompt (faithful English paraphrase):** Investigate the failed automated test on PR #8, identify
+  its cause, and fix and verify it. After the fix, commit the code and its AI usage record, then
+  update the existing pull request.
+- **Team decisions and revisions:** Keep the correction in the integration test runner rather than
+  changing production behavior. Run integration test files serially because they share mutable
+  PostgreSQL tables; the progress builder creates level rows while the levels suite lists levels.
+- **AI execution error and correction:** The first local integration command omitted `DATABASE_URL`
+  and stopped in setup for database-backed suites. The explicit setup error exposed the missing
+  environment configuration; the suite was rerun with the local PostgreSQL 16 URL.
+- **Outcome:** Updated `package.json` so `test:integration` invokes Vitest with
+  `--no-file-parallelism`, preventing cross-file races against the shared test database.
+- **Final commit subjects:**
+  1. `fix(tests): serialize shared-database integration suites`
+  2. `docs(ai): record integration test race fix`
+- **Verification:**
+  - Both commit subjects passed `npx commitlint`.
+  - `npm run typecheck` passed.
+  - `npm run lint` passed.
+  - `npm run build` passed.
+  - `npm run check:architecture` passed.
+  - `npm run test:integration` passed twice with the local PostgreSQL 16 URL: 7 test files and
+    57 tests per run. The second run emitted Vitest worker-termination timeout warnings during
+    shutdown, but all tests passed and the command exited with code 0.
+- **Limitations:** The validation used the local PostgreSQL 16 database. GitHub Actions results for
+  the updated pull request head were not available when this entry was written.
+- **Lessons learned:** Integration suites that share mutable database tables are not independent
+  across Vitest files. Serializing file execution is safer than relying on timing or fixtures to
+  isolate global reads and writes.
