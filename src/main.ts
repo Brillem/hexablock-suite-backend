@@ -26,6 +26,11 @@ import { AuthorizationCommandServiceDecorator } from './application/aspects/Auth
 import type { ILevelValidator } from './domain/levels/ILevelValidator.js';
 import type { FitLevelConfig } from './domain/levels/FitLevelConfig.js';
 import type { SortLevelConfig } from './domain/levels/SortLevelConfig.js';
+import { SQLProgressRepositoryAdapter } from './adapters/persistence/sql/SQLProgressRepositoryAdapter.js';
+import { GetAllProgressUseCase } from './application/use-cases/GetAllProgressUseCase.js';
+import { GetGameProgressUseCase } from './application/use-cases/GetGameProgressUseCase.js';
+import { SyncProgressUseCase } from './application/use-cases/SyncProgressUseCase.js';
+import { ProgressController } from './adapters/controllers/ProgressController.js';
 
 async function startServer(): Promise<void> {
   const databaseClient = new PostgresDatabaseClient(environment.DATABASE_URL);
@@ -66,12 +71,39 @@ async function startServer(): Promise<void> {
     ),
     logger,
   );
+  const progressRepository = new SQLProgressRepositoryAdapter(databaseClient);
+  const getAllProgressService = new LoggingCommandServiceDecorator(
+    new AuthorizationCommandServiceDecorator(
+      new GetAllProgressUseCase(progressRepository),
+      ['player', 'admin'],
+    ),
+    logger,
+  );
+  const getGameProgressService = new LoggingCommandServiceDecorator(
+    new AuthorizationCommandServiceDecorator(
+      new GetGameProgressUseCase(progressRepository),
+      ['player', 'admin'],
+    ),
+    logger,
+  );
+  const syncProgressService = new LoggingCommandServiceDecorator(
+    new AuthorizationCommandServiceDecorator(
+      new SyncProgressUseCase(progressRepository, levelRepository),
+      ['player', 'admin'],
+    ),
+    logger,
+  );
   const app = createApp(
     new HealthController(healthCheckService),
     logger,
     new AuthController(registerService, loginService),
     new LevelController(listLevelsService, getLevelService, putLevelService),
     new JwtAuthMiddleware(tokenService),
+    new ProgressController(
+      getAllProgressService,
+      getGameProgressService,
+      syncProgressService,
+    ),
   );
   const server = app.listen(environment.PORT, '0.0.0.0', () => {
     console.info(`HexaBlock Suite API listening on port ${environment.PORT}.`);

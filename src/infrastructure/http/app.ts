@@ -11,6 +11,8 @@ import type { AuthController } from '../../adapters/controllers/AuthController.j
 import type { LevelController } from '../../adapters/controllers/LevelController.js';
 import type { JwtAuthMiddleware } from './middleware/jwt-auth.js';
 import { createLevelsRoutes } from './routes/levels.routes.js';
+import type { ProgressController } from '../../adapters/controllers/ProgressController.js';
+import { createProgressRoutes } from './routes/progress.routes.js';
 
 export function createApp(
   healthController: HealthController,
@@ -18,6 +20,7 @@ export function createApp(
   authController?: AuthController,
   levelController?: LevelController,
   levelAuthMiddleware?: JwtAuthMiddleware,
+  progressController?: ProgressController,
 ): express.Express {
   const app = express();
 
@@ -28,6 +31,9 @@ export function createApp(
   }
   if (levelController && levelAuthMiddleware) {
     app.use(createLevelsRoutes(levelController, levelAuthMiddleware));
+  }
+  if (progressController && levelAuthMiddleware) {
+    app.use(createProgressRoutes(progressController, levelAuthMiddleware));
   }
   configureSwagger(app);
   app.use(notFoundHandler);
