@@ -4,6 +4,7 @@ export class FakeSQLDatabaseClient implements ISQLDatabaseClient {
   readonly queries: Array<{ sql: string; params: readonly unknown[] }> = [];
   readonly migrationSqlQueries: string[] = [];
   private readonly appliedMigrationVersions = new Set<string>();
+  private readonly queryResponseSequence: unknown[][] = [];
   private queryError: unknown;
   private queryRows: unknown[] = [];
 
@@ -19,6 +20,10 @@ export class FakeSQLDatabaseClient implements ISQLDatabaseClient {
     this.queryRows = rows;
   }
 
+  givenQuerySequence<TRow>(...responses: TRow[][]): void {
+    this.queryResponseSequence.push(...responses);
+  }
+
   async query<TRow>(sql: string, params: readonly unknown[] = []): Promise<TRow[]> {
     this.queries.push({ sql, params });
     if (this.queryError !== undefined) {
@@ -26,11 +31,21 @@ export class FakeSQLDatabaseClient implements ISQLDatabaseClient {
     }
 
     const normalizedSql = sql.trim().replace(/\s+/g, ' ').toLowerCase();
+    const responseRows = this.queryResponseSequence.shift() ?? this.queryRows;
     if (normalizedSql.startsWith('select id, username, password_hash, role, created_at from users')) {
-      return this.queryRows as TRow[];
+      return responseRows as TRow[];
     }
     if (normalizedSql.startsWith('insert into users')) {
-      return this.queryRows as TRow[];
+      return responseRows as TRow[];
+    }
+    if (normalizedSql.startsWith('select game_id, level_id, level_order, board, config, updated_at from levels')) {
+      return responseRows as TRow[];
+    }
+    if (normalizedSql.startsWith('select exists (')) {
+      return responseRows as TRow[];
+    }
+    if (normalizedSql.startsWith('insert into levels')) {
+      return responseRows as TRow[];
     }
     if (normalizedSql.startsWith('select version from schema_migrations')) {
       return Array.from(this.appliedMigrationVersions, (version) => ({ version })) as TRow[];
