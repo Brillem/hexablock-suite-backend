@@ -619,3 +619,77 @@ AI-assisted.
 - **Lessons learned:** Test the axial distance formula against non-origin centers, keep request-shape
   validation in the transport boundary and game rules in validator strategies, and assert scoped
   database cleanup as part of the integration Builder rather than using broad table cleanup.
+
+### 11. Implement the player progress endpoint vertical slice
+
+- **Date / branch / PR:** 2026-12-05 — `feat/progress-endpoints` — PR #5.
+- **Task:** Implement the complete four-layer player progress vertical slice for PR #5:
+  `GET /progress`, `GET /progress/{gameId}` and `POST /progress/{gameId}/entries`, with domain
+  records, application use cases and ports, SQL persistence and HTTP routing aligned exactly with
+  `docs/openapi.yaml`. Preserve API documentation and migration unchanged and keep the initial
+  migration and AI usage log outside implementation edits.
+- **Tool and model:** GitHub Copilot SDK in VS Code (`gpt-6-luna`).
+- **Prompt (faithful English paraphrase):** Read `AGENTS.md`, `docs/ORCHESTRATOR.md`, `AI_USAGE.md`,
+  `docs/openapi.yaml`, migration `migrations/001_initial_schema.sql` and the Progress diagram.
+  Before editing, report the active branch, exact endpoint contract, schema columns and exact file
+  plan, then wait for approval. Implement the complete four-layer player progress vertical slice
+  under the exact OpenAPI contract. Do not edit OpenAPI, migration or the AI usage log during
+  implementation, and do not commit or push until later approval.
+- **Team decisions and revisions:** The user approved the implementation with these clarifications:
+  invalid `gameId` values on `GET /progress/{gameId}` return 400; sync validation validates entry
+  types first, before level existence, and returns 422 for entry-type validation failures before
+  404 for missing levels; a failed sync performs no save or merge and uses an injectable clock.
+  SQL returns rows ordered by `level_id ASC`; timestamps are compared strictly with `CASE WHEN`,
+  and null scores skip insertion. Identity comes exclusively from the JWT principal, and all three
+  progress use cases log and authorize roles `['player','admin']`. Integration coverage uses a
+  separate dedicated `ProgressIntegrationBuilder` and `afterEach` selectively cleans only tracked
+  users, levels, `score_progress` and `level_progress` rows.
+  - The Domain and Application design uses the generic abstract `ProgressRecord<TEntry>` and
+    encapsulated Score, Fit and Sort records, with defensive date copies and improvement-only merge.
+  - `ILevelExistencePort` remains a segregated application port. Sync validates all entry types
+    first and all levels second, so no partial save or merge occurs on failure.
+  - SQL persistence upserts preserve `achievedAt` on equal or worse achievements by comparing
+    timestamps with strict `CASE WHEN` expressions and processes levels in deterministic
+    `level_id ASC` order.
+  - Route input validation matches OpenAPI and explicitly maps a requested invalid `gameId` to 400.
+  - All three services use the existing AOP logging and authorization structure for player/admin
+    access. Separate Testing API support, an injectable clock and selective integration cleanup
+    preserve isolated three-level tests.
+- **AI output corrected during review:** The first implementation returned for review used a union
+  alias instead of the required abstract generic `ProgressRecord<TEntry>`, placed merge/sync behavior
+  in SQL rather than `SyncProgressUseCase`, and omitted authorization decorators from the GET use
+  cases. The coordinator caught these mismatches against the explicitly approved requirements; the
+  implementation was corrected to the generic abstract record, use-case-owned sync and merge behavior,
+  and authorization on every progress use case. The coordinator then made a small repository save
+  return-shape adjustment to match the Progress diagram. No additional implementation errors are
+  recorded beyond these evidenced mismatches.
+- **Outcome:** Implemented `GET /progress`, `GET /progress/{gameId}` and
+  `POST /progress/{gameId}/entries`, including dedicated Builders and three-level tests. The
+  implementation did not change `docs/openapi.yaml`, `migrations/001_initial_schema.sql` or prior
+  `AI_USAGE.md` content, and no implementation-stage commit or push was performed.
+- **Final commit subjects:** The four commit subjects below were validated with `npx commitlint`
+  and executed in this order on `feat/progress-endpoints`:
+  1. `feat(progress): add progress domain records and use cases`
+  2. `feat(progress): add sql progress repository, mapper, routes and aop wiring`
+  3. `test(progress): add unit tests and isolated postgresql integration tests`
+  4. `docs(docs): record progress endpoints implementation in AI_USAGE.md`
+- **Verification:**
+  - `npm run typecheck` passed.
+  - `npm run lint` passed.
+  - `node scripts/check-clean-architecture.mjs` passed.
+  - `npm run build` passed.
+  - `npm test` passed with 18 test files and 104 tests.
+  - `npm run test:coverage` passed with 18 test files and 104 tests: Lines 49.13%, Statements
+    49.22%, Branches 42.93%, Functions 54.91%. Statement coverage is the 49.22% value; this must not
+    be reported as line coverage.
+  - `npm run test:integration` passed with 7 test files and 57 tests against the local PostgreSQL 16
+    Compose container with `DATABASE_URL` supplied locally.
+  - `git diff --check` passed.
+- **Limitations:** Integration verification was limited to the local PostgreSQL 16 Compose container;
+  no deployed database was tested. GitHub Actions results and CI status are unavailable before PR
+  creation, and PR #5 has not yet been created.
+- **Lessons learned:** Preserve the approved abstract/generic Domain shape, keep merge and sync
+  policy in Application orchestration, authorize each use case with a JWT-derived principal, and
+  keep SQL responsible for deterministic ordered persistence. Encapsulate HTTP/database setup in a
+  dedicated integration Builder and verify selective cleanup rather than relying on broad table
+  teardown.
