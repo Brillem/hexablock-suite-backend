@@ -730,3 +730,67 @@ AI-assisted.
 - **Lessons learned:** Integration suites that share mutable database tables are not independent
   across Vitest files. Serializing file execution is safer than relying on timing or fixtures to
   isolate global reads and writes.
+
+### Entry #13 — Implement the paginated leaderboard endpoint
+
+- **Date / branch / PR:** `2026-12-06` — `feat/leaderboard-endpoint` — PR target: `main`.
+- **Task:** Implement the complete four-layer `GET /leaderboard/{gameId}` vertical slice under the
+  existing OpenAPI contract, with variant-specific ranking, authenticated access, SQL pagination
+  and isolated unit and PostgreSQL integration tests. Keep OpenAPI, the initial migration and the
+  class diagram unchanged.
+- **Tool and model:** GitHub Copilot SDK in VS Code (`gpt-6-luna`, as reported by local session usage
+  metadata).
+- **Prompt (faithful English paraphrase):** Read the repository agreements, orchestrator guide,
+  AI usage log, OpenAPI contract, initial migration and Leaderboard class diagram. Before editing,
+  report the branch, exact HTTP contract, diagram classes and proposed files, then wait for approval.
+  After approval, implement the leaderboard endpoint in the four Clean Architecture layers, use
+  Strategy/OCP ranking policies, validate authentication and query parameters, and add three-level
+  unit and PostgreSQL 16 integration tests. Do not edit the OpenAPI contract, migration or diagram,
+  add caching AOP, or commit/push before explicit approval. The user later approved the atomic
+  commits, AI usage entry, push and pull request to `main`.
+- **Team decisions and revisions:**
+  - Keep `HighScoreRankingPolicy`, `StarsRankingPolicy` and `FewestMovesRankingPolicy` behind
+    `IRankingPolicy` (Strategy/OCP), ordered by the applicable metric and then `achievedAt ASC`.
+    When those values tie, order usernames lexicographically with PostgreSQL `COLLATE "C"` and the
+    matching domain comparison for deterministic pagination.
+  - Extend `ILeaderboardRepository` for SQL `limit`/`offset` pagination and the global matching
+    `total`; assign page item ranks as `offset + index + 1`.
+  - Reuse `ILevelExistencePort` (ISP) to check Fit and Sort levels and return `LEVEL_NOT_FOUND`
+    when the requested level does not exist.
+  - Keep only `LoggingCommandServiceDecorator` and
+    `AuthorizationCommandServiceDecorator(['player', 'admin'])` around the use case, matching the
+    diagram 1:1; no caching AOP was added.
+  - Serialize only the metric for the requested game in `LeaderboardMapper`. Keep
+    `LeaderboardIntegrationBuilder` independent, with selective, count-verified cleanup for
+    `score_progress`, `level_progress`, `levels` and `users`.
+- **AI output corrected during review:** The first mapper copied any defined metric fields rather
+  than selecting the one for the page's game. The initial integration isolation test also produced
+  an empty page by applying an offset to a level that had a record, so it did not demonstrate a
+  valid level with no progress. Review caught both gaps; the mapper now selects by `gameId`, and
+  integration coverage asserts the exact metric-only item shape and a true empty ranking with
+  `total: 0`.
+- **Outcome:** Implemented the endpoint and tests across the four layers without changing
+  `docs/openapi.yaml`, `migrations/001_initial_schema.sql` or
+  `docs/backend_class_diagram.drawio`.
+- **Final commit subjects:**
+  1. `feat(leaderboard): add ranking policies, domain models and leaderboard use case`
+  2. `feat(leaderboard): add sql leaderboard repository, mapper, routes and aop wiring`
+  3. `test(leaderboard): add unit tests and isolated postgresql integration tests`
+  4. `docs(docs): record leaderboard endpoint implementation in AI_USAGE.md`
+- **Verification:**
+  - All four commit subjects passed `npx commitlint`.
+  - `npm run typecheck` passed.
+  - `npm run lint` passed.
+  - `node scripts/check-clean-architecture.mjs` passed.
+  - `npm run build` passed.
+  - `npm test` passed with 21 test files and 120 tests.
+  - `npm run test:coverage` passed with 21 test files and 120 tests: Lines 48.98%, Statements
+    49.19%, Branches 43.78%, Functions 54.94%.
+  - `npm run test:integration` passed with 8 test files and 65 tests against the local PostgreSQL
+    16 Compose service. Selective `afterEach` cleanup was verified by the integration tests.
+  - `git diff --check` passed.
+- **Limitations:** Integration verification used the local PostgreSQL 16 Compose service; no
+  deployed database was tested. GitHub Actions status is checked after the pull request is created.
+- **Lessons learned:** Keep SQL pagination ordering and the domain comparator consistent, include
+  the global count independently of page size, and test both an offset-empty page and a genuinely
+  empty ranking. Verify deterministic cleanup as part of the dedicated integration Builder.
