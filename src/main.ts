@@ -31,6 +31,12 @@ import { GetAllProgressUseCase } from './application/use-cases/GetAllProgressUse
 import { GetGameProgressUseCase } from './application/use-cases/GetGameProgressUseCase.js';
 import { SyncProgressUseCase } from './application/use-cases/SyncProgressUseCase.js';
 import { ProgressController } from './adapters/controllers/ProgressController.js';
+import { LeaderboardController } from './adapters/controllers/LeaderboardController.js';
+import { SQLLeaderboardRepositoryAdapter } from './adapters/persistence/sql/SQLLeaderboardRepositoryAdapter.js';
+import { GetLeaderboardUseCase } from './application/use-cases/GetLeaderboardUseCase.js';
+import { HighScoreRankingPolicy } from './domain/leaderboard/HighScoreRankingPolicy.js';
+import { StarsRankingPolicy } from './domain/leaderboard/StarsRankingPolicy.js';
+import { FewestMovesRankingPolicy } from './domain/leaderboard/FewestMovesRankingPolicy.js';
 
 async function startServer(): Promise<void> {
   const databaseClient = new PostgresDatabaseClient(environment.DATABASE_URL);
@@ -72,6 +78,18 @@ async function startServer(): Promise<void> {
     logger,
   );
   const progressRepository = new SQLProgressRepositoryAdapter(databaseClient);
+  const leaderboardRepository = new SQLLeaderboardRepositoryAdapter(databaseClient);
+  const getLeaderboardService = new LoggingCommandServiceDecorator(
+    new AuthorizationCommandServiceDecorator(
+      new GetLeaderboardUseCase(leaderboardRepository, levelRepository, [
+        new HighScoreRankingPolicy(),
+        new StarsRankingPolicy(),
+        new FewestMovesRankingPolicy(),
+      ]),
+      ['player', 'admin'],
+    ),
+    logger,
+  );
   const getAllProgressService = new LoggingCommandServiceDecorator(
     new AuthorizationCommandServiceDecorator(
       new GetAllProgressUseCase(progressRepository),
@@ -104,6 +122,7 @@ async function startServer(): Promise<void> {
       getGameProgressService,
       syncProgressService,
     ),
+    new LeaderboardController(getLeaderboardService),
   );
   const server = app.listen(environment.PORT, '0.0.0.0', () => {
     console.info(`HexaBlock Suite API listening on port ${environment.PORT}.`);
