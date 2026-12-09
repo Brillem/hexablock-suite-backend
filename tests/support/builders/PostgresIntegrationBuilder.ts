@@ -62,6 +62,7 @@ export class PostgresIntegrationBuilder {
   );
   private readonly logger: ILoggerPort = {
     info: () => undefined,
+    warn: () => undefined,
     error: () => undefined,
   };
   private readonly trackedUsernames = new Set<string>();
@@ -85,20 +86,24 @@ export class PostgresIntegrationBuilder {
     const registerService = new LoggingCommandServiceDecorator(
       new RegisterUserUseCase(userRepository, passwordHasher, this.tokenService),
       this.logger,
+      'RegisterUser',
     );
     const loginService = new LoggingCommandServiceDecorator(
       new LoginUseCase(userRepository, passwordHasher, this.tokenService),
       this.logger,
+      'Login',
     );
     const healthService = new HealthCheckUseCase(new HealthCheckDriver(databaseClient));
     const levelRepository = new SQLLevelRepositoryAdapter(databaseClient);
     const listLevelsService = new LoggingCommandServiceDecorator(
       new ListLevelsUseCase(levelRepository),
       this.logger,
+      'ListLevels',
     );
     const getLevelService = new LoggingCommandServiceDecorator(
       new GetLevelUseCase(levelRepository),
       this.logger,
+      'GetLevel',
     );
     const putLevelService = new LoggingCommandServiceDecorator(
       new AuthorizationCommandServiceDecorator(
@@ -109,6 +114,7 @@ export class PostgresIntegrationBuilder {
         ['admin'],
       ),
       this.logger,
+      'PutLevel',
     );
     this.authApp = createApp(
       new HealthController(healthService),

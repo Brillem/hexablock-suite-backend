@@ -42,29 +42,33 @@ async function startServer(): Promise<void> {
   const databaseClient = new PostgresDatabaseClient(environment.DATABASE_URL);
   await databaseClient.connect();
 
+  const logger = new ConsoleLogger();
   const healthCheckUseCase = new HealthCheckUseCase(new HealthCheckDriver(databaseClient));
   const healthCheckService: ICommandService<void, HealthStatus> =
-    new LoggingCommandServiceDecorator(healthCheckUseCase, new ConsoleLogger());
-  const logger = new ConsoleLogger();
+    new LoggingCommandServiceDecorator(healthCheckUseCase, logger, 'HealthCheck');
   const userRepository = new SQLUserRepositoryAdapter(databaseClient);
   const passwordHasher = new BcryptPasswordHasher(environment.BCRYPT_SALT_ROUNDS);
   const tokenService = new JwtTokenService(environment.JWT_SECRET);
   const registerService = new LoggingCommandServiceDecorator(
     new RegisterUserUseCase(userRepository, passwordHasher, tokenService),
     logger,
+    'RegisterUser',
   );
   const loginService = new LoggingCommandServiceDecorator(
     new LoginUseCase(userRepository, passwordHasher, tokenService),
     logger,
+    'Login',
   );
   const levelRepository = new SQLLevelRepositoryAdapter(databaseClient);
   const listLevelsService = new LoggingCommandServiceDecorator(
     new ListLevelsUseCase(levelRepository),
     logger,
+    'ListLevels',
   );
   const getLevelService = new LoggingCommandServiceDecorator(
     new GetLevelUseCase(levelRepository),
     logger,
+    'GetLevel',
   );
   const levelValidators: ILevelValidator<unknown>[] = [
     new FitLevelValidator(),
@@ -76,6 +80,7 @@ async function startServer(): Promise<void> {
       ['admin'],
     ),
     logger,
+    'PutLevel',
   );
   const progressRepository = new SQLProgressRepositoryAdapter(databaseClient);
   const leaderboardRepository = new SQLLeaderboardRepositoryAdapter(databaseClient);
@@ -89,6 +94,7 @@ async function startServer(): Promise<void> {
       ['player', 'admin'],
     ),
     logger,
+    'GetLeaderboard',
   );
   const getAllProgressService = new LoggingCommandServiceDecorator(
     new AuthorizationCommandServiceDecorator(
@@ -96,6 +102,7 @@ async function startServer(): Promise<void> {
       ['player', 'admin'],
     ),
     logger,
+    'GetAllProgress',
   );
   const getGameProgressService = new LoggingCommandServiceDecorator(
     new AuthorizationCommandServiceDecorator(
@@ -103,6 +110,7 @@ async function startServer(): Promise<void> {
       ['player', 'admin'],
     ),
     logger,
+    'GetGameProgress',
   );
   const syncProgressService = new LoggingCommandServiceDecorator(
     new AuthorizationCommandServiceDecorator(
@@ -110,6 +118,7 @@ async function startServer(): Promise<void> {
       ['player', 'admin'],
     ),
     logger,
+    'SyncProgress',
   );
   const app = createApp(
     new HealthController(healthCheckService),

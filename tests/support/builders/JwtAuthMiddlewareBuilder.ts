@@ -15,6 +15,7 @@ export class JwtAuthMiddlewareBuilder {
   private readonly principal = AuthPrincipalMother.player();
   private readonly logger: ILoggerPort = {
     info: () => undefined,
+    warn: () => undefined,
     error: () => undefined,
   };
   private authorization: string | undefined;

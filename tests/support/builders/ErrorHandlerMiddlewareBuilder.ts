@@ -11,6 +11,7 @@ export class ErrorHandlerMiddlewareBuilder {
   private readonly loggedErrors: unknown[] = [];
   private readonly logger: ILoggerPort = {
     info: () => undefined,
+    warn: () => undefined,
     error: (_message, context) => {
       this.loggedErrors.push(context?.error);
     },
