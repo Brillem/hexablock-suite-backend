@@ -794,3 +794,80 @@ AI-assisted.
 - **Lessons learned:** Keep SQL pagination ordering and the domain comparator consistent, include
   the global count independently of page size, and test both an offset-empty page and a genuinely
   empty ranking. Verify deterministic cleanup as part of the dedicated integration Builder.
+
+### Entry #14 — Enhance AOP structured logging and payload sanitization
+
+- **Date / branch / PR:** `2026-12-09` — `feat/aop-structured-logging` — PR target: `main` (not yet created).
+- **Task:** Enrich the cross-cutting observability aspect (`ILoggerPort`, `LoggingCommandServiceDecorator`,
+  `ConsoleLogger` and `src/main.ts` composition) so command execution logs are structured, correlated,
+  sanitized and latency-aware while preserving strict four-layer Clean Architecture, SOLID principles,
+  `ICommandService`, `docs/openapi.yaml` and the existing class diagram.
+- **Tool and model:** Google Antigravity (Gemini).
+- **Prompt (faithful English paraphrase):** Read `AGENTS.md`, `docs/ORCHESTRATOR.md`, `AI_USAGE.md`,
+  `ILoggerPort.ts`, `LoggingCommandServiceDecorator.ts`, `ConsoleLogger.ts` and `src/main.ts`. Before
+  editing, report what the current decorator logs, the gaps found, the files to modify and sample console
+  outputs for a successful `SyncProgress` execution and a `Login` domain error, then wait for approval.
+  After approval, create branch `feat/aop-structured-logging` from `main` and implement the approved
+  logging enhancement: keep Layer 2 pure without `node:crypto` or external imports; add `warn` to
+  `ILoggerPort`; enrich `LoggingCommandServiceDecorator` with `commandName`, pure/injectable
+  `executionId`, injectable clock (default `() => performance.now()`), `slowThresholdMs` (default `500`),
+  recursive `[REDACTED]` sanitization, string truncation (> 200 chars), large-array summarization (> 5
+  items), and `DomainError` (`warn`, no stack) vs. unexpected error (`error`, with stack) differentiation;
+  format safe JSON logs in `ConsoleLogger` to `console.info`/`warn`/`error`; wire consistent `commandName`
+  values in `src/main.ts`; update existing test builders and add deterministic AAA unit tests with
+  `private readonly` doubles. Leave `eslint.config.js`, `docs/openapi.yaml` and `ICommandService`
+  unchanged, document the accepted work in `AI_USAGE.md` and propose Conventional Commit messages without
+  committing or pushing yet.
+- **Team decisions and revisions:**
+  - Keep `LoggingCommandServiceDecorator` 100% generic in Layer 2 without type guards or extracting
+    `role`/`userId` from `authContext`, and without importing `node:crypto` or other Node/external modules.
+  - Recursively redact sensitive keys (case-insensitive) as `"[REDACTED]"` in both input and output,
+    truncate strings exceeding 200 characters and summarize arrays exceeding 5 items as `{ count, sample }`
+    to avoid flooding production logs.
+  - Log `DomainError` rejections with `logger.warn` (`errorCode`, `errorMessage`, no stack trace) and
+    unexpected errors with `logger.error` (`errorName`, `errorMessage`, `stack`), always rethrowing the
+    original error unaltered.
+  - Format structured JSON entries (`timestamp` ISO-8601, `level`, `message`, safely normalized `meta`)
+    in `ConsoleLogger` across `console.info`, `console.warn` and `console.error`, handling circular
+    references and `Error` instances safely.
+  - Unify `src/main.ts` on a single `ConsoleLogger` instance and assign consistent `commandName` labels
+    across all 10 wrapped command services.
+  - Keep all test doubles `private readonly` inside `LoggingCommandServiceBuilder` and inject a
+    deterministic clock instead of real timers.
+  - Leave `eslint.config.js` untouched rather than adding ignore patterns for local untracked
+    `.github/modernize/` hook files outside the repository.
+- **AI output corrected during review:** None evidenced during this task; the pre-edit gap analysis and
+  implementation plan were approved directly with explicit branch naming (`feat/aop-structured-logging`),
+  pure Layer 2 constraints and deterministic clock requirements confirmed before coding.
+- **Outcome:** Updated `src/application/ports/ILoggerPort.ts`,
+  `src/application/aspects/LoggingCommandServiceDecorator.ts`,
+  `src/infrastructure/drivers/ConsoleLogger.ts`, `src/main.ts`,
+  `tests/support/builders/LoggingCommandServiceBuilder.ts`,
+  `tests/unit/aspects/LoggingCommandServiceDecorator.spec.ts` and the five existing Builders implementing
+  `ILoggerPort` or instantiating `LoggingCommandServiceDecorator` (`ErrorHandlerMiddlewareBuilder`,
+  `JwtAuthMiddlewareBuilder`, `LeaderboardIntegrationBuilder`, `PostgresIntegrationBuilder`,
+  `ProgressIntegrationBuilder`). Left `docs/openapi.yaml`, `ICommandService`, `eslint.config.js` and all
+  previous `AI_USAGE.md` entries unchanged.
+- **Final commit subjects:** (validated with `npx commitlint`)
+  1. `feat(api): add structured AOP command logging and payload sanitization`
+  2. `docs(ai): record AOP structured logging enhancement in AI_USAGE.md`
+- **Verification:**
+  - `npm run typecheck` passed.
+  - `npx eslint src tests scripts` passed with 0 errors and 0 warnings (`npm run lint` failed locally
+    only on 18 errors inside the untracked local file
+    `.github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs`, which is not part of the
+    repository).
+  - `node scripts/check-clean-architecture.mjs` passed.
+  - `npm run build` passed.
+  - `npm test` passed with 21 test files and 124 tests (including all 6 new unit tests in
+    `tests/unit/aspects/LoggingCommandServiceDecorator.spec.ts`).
+  - `git status --short --untracked-files=all` confirmed only the planned repository files are modified
+    and `.github/modernize/` is excluded from Git; `git diff --check` passed.
+- **Limitations:** Docker Desktop (`dockerDesktopLinuxEngine`) was not running in the local environment,
+  so `npm run test:integration` could not be executed locally against PostgreSQL 16. All three updated
+  integration Builders passed TypeScript typecheck and ESLint, and the full PostgreSQL integration suite
+  will be validated in GitHub Actions CI when the pull request is opened.
+- **Lessons learned:** Injecting optional pure clock and execution-ID providers into an Application-layer
+  decorator keeps Layer 2 independent of Node/runtime modules while keeping latency-threshold and
+  correlation tests fully deterministic. Checking `.commitlintrc.cjs` scopes before committing prevents
+  hook and CI rejections.
