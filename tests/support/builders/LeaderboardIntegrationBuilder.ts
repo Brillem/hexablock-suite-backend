@@ -41,7 +41,11 @@ export class LeaderboardIntegrationBuilder {
   private readonly trackedUsers = new Map<string, TrackedUser>();
   private readonly trackedLevels = new Map<string, TrackedLevel>();
   private latestResponse: ResponseSnapshot | undefined;
-  private readonly logger: ILoggerPort = { info: () => undefined, error: () => undefined };
+  private readonly logger: ILoggerPort = {
+    info: () => undefined,
+    warn: () => undefined,
+    error: () => undefined,
+  };
   private readonly tokenService = new JwtTokenService(
     'leaderboard-integration-test-secret-at-least-32-characters',
   );
@@ -60,10 +64,13 @@ export class LeaderboardIntegrationBuilder {
         ['player', 'admin'],
       ),
       this.logger,
+      'GetLeaderboard',
     );
     const healthService = new HealthCheckUseCase(new HealthCheckDriver(databaseClient));
     this.app = createApp(
-      new HealthController(new LoggingCommandServiceDecorator(healthService, this.logger)),
+      new HealthController(
+        new LoggingCommandServiceDecorator(healthService, this.logger, 'HealthCheck'),
+      ),
       this.logger,
       undefined,
       undefined,

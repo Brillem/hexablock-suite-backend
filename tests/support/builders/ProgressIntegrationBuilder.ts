@@ -43,7 +43,11 @@ export class ProgressIntegrationBuilder {
   private clockTicks = 0;
   private latestResponse: ResponseSnapshot | undefined;
   private previousResponse: ResponseSnapshot | undefined;
-  private readonly logger: ILoggerPort = { info: () => undefined, error: () => undefined };
+  private readonly logger: ILoggerPort = {
+    info: () => undefined,
+    warn: () => undefined,
+    error: () => undefined,
+  };
   private readonly tokenService = new JwtTokenService(
     'integration-test-secret-with-at-least-32-characters',
   );
@@ -55,10 +59,12 @@ export class ProgressIntegrationBuilder {
     const registerService = new LoggingCommandServiceDecorator(
       new RegisterUserUseCase(userRepository, passwordHasher, this.tokenService),
       this.logger,
+      'RegisterUser',
     );
     const loginService = new LoggingCommandServiceDecorator(
       new LoginUseCase(userRepository, passwordHasher, this.tokenService),
       this.logger,
+      'Login',
     );
     const healthService = new HealthCheckUseCase(new HealthCheckDriver(databaseClient));
     const progressRepository = new SQLProgressRepositoryAdapter(databaseClient);
@@ -70,6 +76,7 @@ export class ProgressIntegrationBuilder {
           ['player', 'admin'],
         ),
         this.logger,
+        'GetAllProgress',
       ),
       new LoggingCommandServiceDecorator(
         new AuthorizationCommandServiceDecorator(
@@ -77,6 +84,7 @@ export class ProgressIntegrationBuilder {
           ['player', 'admin'],
         ),
         this.logger,
+        'GetGameProgress',
       ),
       new LoggingCommandServiceDecorator(
         new AuthorizationCommandServiceDecorator(
@@ -88,10 +96,13 @@ export class ProgressIntegrationBuilder {
           ['player', 'admin'],
         ),
         this.logger,
+        'SyncProgress',
       ),
     );
     this.app = createApp(
-      new HealthController(new LoggingCommandServiceDecorator(healthService, this.logger)),
+      new HealthController(
+        new LoggingCommandServiceDecorator(healthService, this.logger, 'HealthCheck'),
+      ),
       this.logger,
       new AuthController(registerService, loginService),
       undefined,
