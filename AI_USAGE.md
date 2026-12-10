@@ -974,3 +974,76 @@ AI-assisted.
   immediately caught `index.json` and the two non-conforming Sort level boards (`sort/9.json` and
   `sort/10.json`). Keeping `FsLevelFileSource` separate from the top-level CLI entrypoint (`seed.ts`)
   preserves the Humble Object pattern while enabling clean filesystem integration testing.
+
+### Entry #16 — Implement configurable CORS middleware in Layer 4
+
+- **Date / branch / PR:** `2026-12-09` — `chore/deploy-render-neon-seed` — PR target: `main` (not yet created; CORS commits proposed and pending explicit user approval).
+- **Task:** Commit the four approved `db:seed` commits on `chore/deploy-render-neon-seed`, then add
+  environment-configurable CORS support strictly in Layer 4 (`CORS_ORIGIN` in `EnvConfig` and
+  `.env.example`, CORS middleware registered before routes and auth middleware in `app.ts` and wired
+  from `main.ts`) together with Supertest HTTP integration tests, without touching Domain, Application
+  or Adapters.
+- **Tool and model:** Google Antigravity (`Gemini`).
+- **Prompt (faithful English paraphrase):** Execute the four approved atomic `db:seed` commits on
+  `chore/deploy-render-neon-seed` without `--no-verify`. Then, adopting `.codex/agents/implementer.toml`,
+  implement configurable CORS in Layer 4: add `CORS_ORIGIN` (default `'*'`, supporting `'*'` or a
+  comma-separated allowlist with `.trim()` and empty-entry filtering) to `EnvConfig` and `.env.example`;
+  register CORS in `src/infrastructure/http/app.ts` (passed from `src/main.ts`) before routes and auth
+  middleware, allowing `GET, POST, PUT, DELETE, OPTIONS` and `Content-Type, Authorization`; add Supertest
+  integration tests in `tests/integration/cors.test.ts` (AAA, `should_..._when_...`) covering wildcard
+  `'*'`, `204` preflight `OPTIONS` allowing `Authorization` and `Content-Type`, reflected origin when
+  allowed and omitted header when disallowed; and run typecheck, ESLint, Clean Architecture guard, build,
+  unit tests and PostgreSQL 16 integration tests. Once accepted, validate atomic commit messages with
+  `npx commitlint`, append `Entry #16` under `.codex/agents/ai_usage_reviewer.toml`, and present the
+  commit, push and PR plan for explicit approval.
+- **Team decisions and revisions:**
+  - Implement CORS with a zero-dependency Express middleware (`src/infrastructure/http/middleware/cors.ts`)
+    registered first in `createApp` (before `express.json()`, routes and authentication middleware),
+    keeping `createApp` backward-compatible via an optional `corsOrigin = '*'` parameter.
+  - Extract the pure `parseCorsOrigin` helper and `CorsOriginConfig` type into
+    `src/infrastructure/config/corsOrigin.ts` so `createCorsMiddleware` and `createApp` do not trigger
+    top-level `environmentSchema.parse(process.env)` when imported in isolated tests without `.env`.
+  - Support both `'*'` and comma-separated origin lists (trimming whitespace and discarding empty entries);
+    when using an allowlist, append `Vary: Origin`, reflect matching `Origin` values in
+    `Access-Control-Allow-Origin` and omit the header for non-matching origins. Respond `204` to `OPTIONS`
+    preflight requests with `Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS` and
+    `Access-Control-Allow-Headers: Content-Type, Authorization` when the origin is allowed.
+  - Follow the three-layer test architecture with `tests/support/builders/CorsIntegrationBuilder.ts` and
+    `tests/integration/cors.test.ts` (4 AAA Supertest specs).
+  - Clean the 25 manually seeded rows (`fit` 1–15 and `sort` 1–10) left in the local Docker PostgreSQL 16
+    database from the prior manual `db:seed:dev` run so the pre-existing `tests/integration/levels.test.ts`
+    ordered-list assertion (which expects only its 3 test-created Fit levels) could run cleanly.
+  - Use the allowed `.commitlintrc.cjs` scope `api` (instead of unlisted `http`) for the CORS code and
+    test commits.
+- **AI output corrected during review / validation:** None evidenced during this task; the separation of
+  `src/infrastructure/config/corsOrigin.ts` from `env.ts` was identified and applied proactively before
+  running the test suite.
+- **Outcome:** Added `src/infrastructure/config/corsOrigin.ts`,
+  `src/infrastructure/http/middleware/cors.ts`, `tests/support/builders/CorsIntegrationBuilder.ts` and
+  `tests/integration/cors.test.ts`; updated `src/infrastructure/config/env.ts`, `.env.example`,
+  `src/infrastructure/http/app.ts` and `src/main.ts`. Left Domain, Application, Adapters,
+  `docs/openapi.yaml`, `migrations/001_initial_schema.sql` and all previous `AI_USAGE.md` entries
+  unchanged.
+- **Proposed commit subjects (validated with `npx commitlint`, not yet committed):**
+  1. `feat(api): add configurable cors middleware via CORS_ORIGIN`
+  2. `test(api): add integration tests for cors middleware`
+  3. `docs(ai): record cors middleware implementation in AI_USAGE.md`
+- **Verification:**
+  - `npm run typecheck` passed (exit 0).
+  - `npx eslint src tests scripts` passed with 0 errors and 0 warnings.
+  - `node scripts/check-clean-architecture.mjs` passed (exit 0).
+  - `npm run build` passed (exit 0).
+  - `npm test` passed: 22 test files and 129 unit tests.
+  - `npm run test:integration` passed against real PostgreSQL 16 (after deleting the 25 manually seeded
+    rows from the local Docker database): 10 test files and 71 integration tests (including 4 new tests
+    in `tests/integration/cors.test.ts`).
+  - All three proposed commit subjects passed `npx commitlint` with exit code 0.
+  - `git diff --check` passed.
+- **Limitations:** Integration verification ran against the local PostgreSQL 16 Docker Compose service
+  and Supertest in-process Express apps; live Render/Neon deployment verification and GitHub Actions CI
+  will run after push and PR creation.
+- **Lessons learned:** Separating pure configuration parsers (`corsOrigin.ts`) from eager `process.env`
+  parsing (`env.ts`) prevents test-time environment coupling when importing `createApp`. Running manual
+  seeding against the same local PostgreSQL database used by integration tests can affect suites that
+  assert exact global table contents (`levels.test.ts`), so cleaning manual seed rows before full
+  integration runs keeps local verification consistent with clean CI databases.
