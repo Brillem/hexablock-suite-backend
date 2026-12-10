@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "gameId": "sort",
+  "levelId": 10,
+  "order": 10,
+  "board": {
+    "shape": "radius",
+    "center": {
+      "q": 0,
+      "r": 0
+    },
+    "radius": 2
+  },
+  "sort": {
+    "goalsTarget": 10,
+    "seed": 10457,
+    "colors": [
+      "red",
+      "blue",
+      "green",
+      "yellow",
+      "purple",
+      "orange"
+    ],
+    "initialStacks": [
+      {
+        "cell": {
+          "q": 0,
+          "r": 0
+        },
+        "colors": [
+          "red",
+          "blue",
+          "red",
+          "blue"
+        ]
+      },
+      {
+        "cell": {
+          "q": -2,
+          "r": 2
+        },
+        "colors": [
+          "green",
+          "green",
+          "purple",
+          "purple",
+          "purple"
+        ]
+      },
+      {
+        "cell": {
+          "q": 2,
+          "r": -2
+        },
+        "colors": [
+          "orange",
+          "yellow",
+          "orange",
+          "yellow"
+        ]
+      },
+      {
+        "cell": {
+          "q": 0,
+          "r": -2
+        },
+        "colors": [
+          "blue",
+          "green",
+          "blue"
+        ]
+      },
+      {
+        "cell": {
+          "q": 0,
+          "r": 2
+        },
+        "colors": [
+          "purple",
+          "orange",
+          "orange",
+          "red",
+          "red"
+        ]
+      },
+      {
+        "cell": {
+          "q": -2,
+          "r": 0
+        },
+        "colors": [
+          "yellow",
+          "yellow",
+          "green",
+          "blue"
+        ]
+      },
+      {
+        "cell": {
+          "q": 2,
+          "r": 0
+        },
+        "colors": [
+          "red",
+          "purple",
+          "red",
+          "orange"
+        ]
+      }
+    ]
+  }
+}

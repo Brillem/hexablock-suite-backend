@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "gameId": "sort",
+  "levelId": 5,
+  "order": 5,
+  "board": {
+    "shape": "radius",
+    "center": {
+      "q": 0,
+      "r": 0
+    },
+    "radius": 2
+  },
+  "sort": {
+    "goalsTarget": 5,
+    "seed": 5501,
+    "colors": [
+      "red",
+      "blue",
+      "green",
+      "yellow",
+      "purple"
+    ],
+    "initialStacks": [
+      {
+        "cell": {
+          "q": -1,
+          "r": 0
+        },
+        "colors": [
+          "blue",
+          "blue",
+          "purple"
+        ]
+      },
+      {
+        "cell": {
+          "q": 1,
+          "r": 1
+        },
+        "colors": [
+          "yellow",
+          "green",
+          "green",
+          "red"
+        ]
+      },
+      {
+        "cell": {
+          "q": 0,
+          "r": -2
+        },
+        "colors": [
+          "purple",
+          "purple",
+          "purple",
+          "blue"
+        ]
+      }
+    ]
+  }
+}

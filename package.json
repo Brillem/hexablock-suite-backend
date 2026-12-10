@@ -12,6 +12,8 @@
     "start": "node dist/main.js",
     "db:migrate": "node dist/infrastructure/database/migrate.js",
     "db:migrate:dev": "tsx src/infrastructure/database/migrate.ts",
+    "db:seed": "node dist/infrastructure/database/seed.js",
+    "db:seed:dev": "tsx src/infrastructure/database/seed.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run tests/unit",

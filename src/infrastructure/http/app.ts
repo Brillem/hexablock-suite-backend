@@ -2,6 +2,7 @@ import express from 'express';
 import type { HealthController } from '../../adapters/controllers/HealthController.js';
 import type { ILoggerPort } from '../../application/ports/ILoggerPort.js';
 import { ConsoleLogger } from '../drivers/ConsoleLogger.js';
+import { createCorsMiddleware } from './middleware/cors.js';
 import { createErrorHandler } from './middleware/error-handler.js';
 import { notFoundHandler } from './middleware/not-found.js';
 import { createHealthRoutes } from './routes/health.routes.js';
@@ -24,9 +25,11 @@ export function createApp(
   levelAuthMiddleware?: JwtAuthMiddleware,
   progressController?: ProgressController,
   leaderboardController?: LeaderboardController,
+  corsOrigin: string | readonly string[] = '*',
 ): express.Express {
   const app = express();
 
+  app.use(createCorsMiddleware(corsOrigin));
   app.use(express.json());
   app.use(createHealthRoutes(healthController));
   if (authController) {

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "gameId": "sort",
+  "levelId": 1,
+  "order": 1,
+  "board": {
+    "shape": "radius",
+    "center": {
+      "q": 0,
+      "r": 0
+    },
+    "radius": 2
+  },
+  "sort": {
+    "goalsTarget": 2,
+    "seed": 1101,
+    "colors": [
+      "red",
+      "blue"
+    ]
+  }
+}

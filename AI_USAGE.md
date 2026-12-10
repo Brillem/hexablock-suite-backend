@@ -11,6 +11,7 @@ AI-assisted.
 | Claude Code | Claude Opus 5.5 | API contract design and repository setup |
 | Google Gemini | Gemini 3.1 Pro | Architectural mentoring, backend class diagram design, backend agent guidelines (`AGENTS.md`, `docs/ORCHESTRATOR.md`), Codex role profiles and Git workflow alignment |
 | GitHub Copilot SDK in VS Code | gpt-6-luna | Backend scaffolding implementation, testing, validation and documentation |
+| Google Antigravity | Gemini | TypeScript code implementation, unit and integration testing, and terminal/Docker verification under `.codex/agents/` workflows |
 
 ## Usage log
 
@@ -871,3 +872,178 @@ AI-assisted.
   decorator keeps Layer 2 independent of Node/runtime modules while keeping latency-threshold and
   correlation tests fully deterministic. Checking `.commitlintrc.cjs` scopes before committing prevents
   hook and CI rejections.
+
+### Entry #15 — Implement idempotent level seeder CLI and tests
+
+- **Date / branch / PR:** `2026-12-09` — `chore/deploy-render-neon-seed` — PR target: `main` (not yet created; commits proposed and pending explicit user approval).
+- **Task:** Implement an idempotent Layer 4 level seeder (`npm run db:seed` and `npm run db:seed:dev`)
+  that batch-loads JSON level definitions from `seeds/levels/` (or an optional CLI directory argument)
+  by reusing the existing domain and application pipeline (`LevelMapper`, `PutLevelUseCase`,
+  `FitLevelValidator`, `SortLevelValidator`, `AuthorizationCommandServiceDecorator` and
+  `SQLLevelRepositoryAdapter`), align `seeds/levels/sort/9.json` and `10.json` with the active OpenAPI
+  and domain rules, and add three-layer unit and PostgreSQL 16 integration tests.
+- **Tool and model:** Google Antigravity (`Gemini`).
+- **Prompt (faithful English paraphrase):** Read `AGENTS.md`, `docs/ORCHESTRATOR.md`, `AI_USAGE.md` and
+  `docs/openapi.yaml`. Before creating or editing files, report the active branch, whether JSON files
+  exist in `seeds/levels/` and match `LevelRequestDto` / `docs/openapi.yaml`, the exact list of files to
+  create or modify, and how `seed.test.ts` will avoid touching or deleting unrelated levels. After
+  reviewing the pre-edit report, approve the plan with three decisions: ignore `index.json` explicitly in
+  `FsLevelFileSource.ts` with test coverage; fix `seeds/levels/sort/9.json` and `10.json` to `radius: 2`
+  boards while relocating out-of-bounds `initialStacks` to valid free cells; and keep `docs/openapi.yaml`,
+  `SortLevelValidator.ts` and `migrations/001_initial_schema.sql` untouched. Implement under
+  `.codex/agents/implementer.toml`, run static, build, unit and coverage checks, then start Docker
+  PostgreSQL 16 (`docker compose up -d`), run `npm run db:migrate:dev`, run `npm run test:integration`,
+  and run `npm run db:seed:dev` twice consecutively to verify idempotency. Once accepted, update the
+  `## Tools` table, validate atomic commit messages against `npx commitlint`, record this entry under
+  `.codex/agents/ai_usage_reviewer.toml`, and wait for explicit approval before committing or pushing.
+- **Team decisions and revisions:**
+  - Keep `LevelSeeder` decoupled in Layer 4 (`src/infrastructure/database/LevelSeeder.ts`) via DIP:
+    inject `ILevelFileSource` and `ICommandService<PutLevelCommand<unknown>, PutLevelResult<unknown>>`,
+    delegate mapping and validation to `LevelMapper.toPutCommand` + `PutLevelUseCase` wrapped with
+    `AuthorizationCommandServiceDecorator(['admin'])` using a system `AuthPrincipal`
+    (`{ userId: 'system-seeder', role: 'admin' }`), and wrap any failure with the exact failing file path.
+  - Place `FsLevelFileSource` in `src/infrastructure/database/FsLevelFileSource.ts` so `seed.ts` remains
+    a pure Humble Object CLI entrypoint (excluded in `vitest.config.ts`) while `SeedIntegrationBuilder`
+    exercises real recursive filesystem reads without running the top-level CLI entrypoint.
+  - Explicitly ignore `index.json` in `FsLevelFileSource` so catalog index files in `seeds/levels/` do
+    not break recursive level loading, and verify that behavior in `tests/integration/seed.test.ts`.
+  - Align `seeds/levels/sort/9.json` and `seeds/levels/sort/10.json` with the active Hexa Sort contract
+    (`board: { shape: 'radius', center: { q: 0, r: 0 }, radius: 2 }`), keeping `sort/9.json`'s three
+    already-valid `initialStacks` intact and relocating five out-of-radius stacks in `sort/10.json`
+    (`(-3,3)`, `(3,-3)`, `(0,-3)`, `(0,3)`, `(2,1)`) to free valid cells within radius 2 (`(-2,2)`,
+    `(2,-2)`, `(0,-2)`, `(0,2)`, `(2,0)`). Keep `docs/openapi.yaml`, `SortLevelValidator.ts` and
+    `migrations/001_initial_schema.sql` untouched.
+  - Follow the three-layer test architecture: 100% in-memory AAA unit tests
+    (`tests/unit/database/LevelSeeder.spec.ts` + `LevelSeederBuilder` with `private readonly` doubles +
+    `FakeLevelFileSource` + `LevelMother`), and PostgreSQL 16 integration tests
+    (`tests/integration/seed.test.ts` + dedicated `SeedIntegrationBuilder` using isolated temporary
+    directories, `LevelMother.uniqueLevelId()` IDs and count-verified selective
+    `DELETE FROM levels WHERE (game_id, level_id) IN (...)` cleanup in `afterEach`, never `TRUNCATE`).
+  - Use the allowed `.commitlintrc.cjs` scope `levels` (instead of unlisted `seeds`) for the seed level
+    definitions commit.
+- **AI output corrected during review / validation:**
+  1. In the first implementation of `tests/support/builders/LevelSeederBuilder.ts`,
+     `InMemoryLevelRepository` typed its internal map as `Map<string, StoredLevel>` (defaulting to
+     `StoredLevel<FitLevelConfig | SortLevelConfig>`), causing `TS2345` inside generic
+     `save<TConfig>(level: StoredLevel<TConfig>)`. *How it was caught:* `npm run typecheck`. *How it was
+     corrected:* Widened the internal map to `Map<string, StoredLevel<unknown>>` and narrowed on read
+     methods; the subsequent `npm run typecheck` passed with zero errors.
+- **Outcome:** Added `src/infrastructure/database/LevelSeeder.ts`,
+  `src/infrastructure/database/FsLevelFileSource.ts`, `src/infrastructure/database/seed.ts`,
+  `tests/support/fakes/FakeLevelFileSource.ts`, `tests/support/builders/LevelSeederBuilder.ts`,
+  `tests/unit/database/LevelSeeder.spec.ts`, `tests/support/builders/SeedIntegrationBuilder.ts` and
+  `tests/integration/seed.test.ts`; updated `package.json` (`db:seed`, `db:seed:dev`) and
+  `vitest.config.ts` (excluding `src/infrastructure/database/seed.ts`); and corrected
+  `seeds/levels/sort/9.json` and `seeds/levels/sort/10.json` to `radius: 2`. Left `docs/openapi.yaml`,
+  `SortLevelValidator.ts`, `migrations/001_initial_schema.sql` and all previous `AI_USAGE.md` entries
+  unchanged.
+- **Proposed commit subjects (validated with `npx commitlint`, not yet committed):**
+  1. `chore(levels): add initial fit and sort seed level definitions`
+  2. `feat(database): add idempotent level seeder cli`
+  3. `test(database): add unit and integration tests for level seeder`
+  4. `docs(ai): record level seeder implementation in AI_USAGE.md`
+- **Verification:**
+  - `npm run typecheck` passed (exit 0).
+  - `npx eslint src tests scripts` passed with 0 errors and 0 warnings (`npm run lint` failed locally only
+    on 18 errors in the untracked local file
+    `.github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs`, outside the repository).
+  - `node scripts/check-clean-architecture.mjs` passed (exit 0).
+  - `npm run build` passed (exit 0).
+  - `npm test` passed: 22 test files and 129 tests (including 5 new unit tests in
+    `tests/unit/database/LevelSeeder.spec.ts`).
+  - `npm run test:coverage` passed: 22 test files and 129 tests; All files: 50.72% Statements, 45.7%
+    Branches, 56.25% Functions, 50.84% Lines (`LevelSeeder.ts`: 81.57% Statements, 100% Functions;
+    `seed.ts` excluded).
+  - `docker compose up -d` and `docker compose ps` confirmed `hexablock-suite-backend-postgres-1`
+    (`postgres:16-alpine`) running and `healthy` on port `5432`.
+  - `npm run db:migrate:dev` passed (`Database migrations completed.`).
+  - `npm run test:integration` passed against real PostgreSQL 16: 9 test files and 67 tests (including 2
+    new tests in `tests/integration/seed.test.ts` verifying `fit`/`sort` idempotency, `index.json`
+    omission and selective `afterEach` cleanup).
+  - `npm run db:seed:dev` executed twice consecutively against real PostgreSQL 16:
+    - Run 1: `created=25, updated=0`.
+    - Run 2: `created=0, updated=25` (100% idempotent).
+    - Direct PostgreSQL verification (`SELECT game_id, COUNT(*)::int AS total FROM levels GROUP BY
+      game_id ORDER BY game_id;`) confirmed `fit: 15` and `sort: 10` (25 levels total, `index.json`
+      ignored).
+  - All four proposed commit subjects passed `npx commitlint` with exit code 0.
+  - `git diff --check` passed.
+- **Limitations:** Verification ran against the local PostgreSQL 16 Docker Compose service; deployed
+  Neon/Render databases were not seeded during this task, and commits/push await explicit user approval.
+- **Lessons learned:** Validating existing seed JSON files against domain validators before coding
+  immediately caught `index.json` and the two non-conforming Sort level boards (`sort/9.json` and
+  `sort/10.json`). Keeping `FsLevelFileSource` separate from the top-level CLI entrypoint (`seed.ts`)
+  preserves the Humble Object pattern while enabling clean filesystem integration testing.
+
+### Entry #16 — Implement configurable CORS middleware in Layer 4
+
+- **Date / branch / PR:** `2026-12-09` — `chore/deploy-render-neon-seed` — PR target: `main` (not yet created; CORS commits proposed and pending explicit user approval).
+- **Task:** Commit the four approved `db:seed` commits on `chore/deploy-render-neon-seed`, then add
+  environment-configurable CORS support strictly in Layer 4 (`CORS_ORIGIN` in `EnvConfig` and
+  `.env.example`, CORS middleware registered before routes and auth middleware in `app.ts` and wired
+  from `main.ts`) together with Supertest HTTP integration tests, without touching Domain, Application
+  or Adapters.
+- **Tool and model:** Google Antigravity (`Gemini`).
+- **Prompt (faithful English paraphrase):** Execute the four approved atomic `db:seed` commits on
+  `chore/deploy-render-neon-seed` without `--no-verify`. Then, adopting `.codex/agents/implementer.toml`,
+  implement configurable CORS in Layer 4: add `CORS_ORIGIN` (default `'*'`, supporting `'*'` or a
+  comma-separated allowlist with `.trim()` and empty-entry filtering) to `EnvConfig` and `.env.example`;
+  register CORS in `src/infrastructure/http/app.ts` (passed from `src/main.ts`) before routes and auth
+  middleware, allowing `GET, POST, PUT, DELETE, OPTIONS` and `Content-Type, Authorization`; add Supertest
+  integration tests in `tests/integration/cors.test.ts` (AAA, `should_..._when_...`) covering wildcard
+  `'*'`, `204` preflight `OPTIONS` allowing `Authorization` and `Content-Type`, reflected origin when
+  allowed and omitted header when disallowed; and run typecheck, ESLint, Clean Architecture guard, build,
+  unit tests and PostgreSQL 16 integration tests. Once accepted, validate atomic commit messages with
+  `npx commitlint`, append `Entry #16` under `.codex/agents/ai_usage_reviewer.toml`, and present the
+  commit, push and PR plan for explicit approval.
+- **Team decisions and revisions:**
+  - Implement CORS with a zero-dependency Express middleware (`src/infrastructure/http/middleware/cors.ts`)
+    registered first in `createApp` (before `express.json()`, routes and authentication middleware),
+    keeping `createApp` backward-compatible via an optional `corsOrigin = '*'` parameter.
+  - Extract the pure `parseCorsOrigin` helper and `CorsOriginConfig` type into
+    `src/infrastructure/config/corsOrigin.ts` so `createCorsMiddleware` and `createApp` do not trigger
+    top-level `environmentSchema.parse(process.env)` when imported in isolated tests without `.env`.
+  - Support both `'*'` and comma-separated origin lists (trimming whitespace and discarding empty entries);
+    when using an allowlist, append `Vary: Origin`, reflect matching `Origin` values in
+    `Access-Control-Allow-Origin` and omit the header for non-matching origins. Respond `204` to `OPTIONS`
+    preflight requests with `Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS` and
+    `Access-Control-Allow-Headers: Content-Type, Authorization` when the origin is allowed.
+  - Follow the three-layer test architecture with `tests/support/builders/CorsIntegrationBuilder.ts` and
+    `tests/integration/cors.test.ts` (4 AAA Supertest specs).
+  - Clean the 25 manually seeded rows (`fit` 1–15 and `sort` 1–10) left in the local Docker PostgreSQL 16
+    database from the prior manual `db:seed:dev` run so the pre-existing `tests/integration/levels.test.ts`
+    ordered-list assertion (which expects only its 3 test-created Fit levels) could run cleanly.
+  - Use the allowed `.commitlintrc.cjs` scope `api` (instead of unlisted `http`) for the CORS code and
+    test commits.
+- **AI output corrected during review / validation:** None evidenced during this task; the separation of
+  `src/infrastructure/config/corsOrigin.ts` from `env.ts` was identified and applied proactively before
+  running the test suite.
+- **Outcome:** Added `src/infrastructure/config/corsOrigin.ts`,
+  `src/infrastructure/http/middleware/cors.ts`, `tests/support/builders/CorsIntegrationBuilder.ts` and
+  `tests/integration/cors.test.ts`; updated `src/infrastructure/config/env.ts`, `.env.example`,
+  `src/infrastructure/http/app.ts` and `src/main.ts`. Left Domain, Application, Adapters,
+  `docs/openapi.yaml`, `migrations/001_initial_schema.sql` and all previous `AI_USAGE.md` entries
+  unchanged.
+- **Proposed commit subjects (validated with `npx commitlint`, not yet committed):**
+  1. `feat(api): add configurable cors middleware via CORS_ORIGIN`
+  2. `test(api): add integration tests for cors middleware`
+  3. `docs(ai): record cors middleware implementation in AI_USAGE.md`
+- **Verification:**
+  - `npm run typecheck` passed (exit 0).
+  - `npx eslint src tests scripts` passed with 0 errors and 0 warnings.
+  - `node scripts/check-clean-architecture.mjs` passed (exit 0).
+  - `npm run build` passed (exit 0).
+  - `npm test` passed: 22 test files and 129 unit tests.
+  - `npm run test:integration` passed against real PostgreSQL 16 (after deleting the 25 manually seeded
+    rows from the local Docker database): 10 test files and 71 integration tests (including 4 new tests
+    in `tests/integration/cors.test.ts`).
+  - All three proposed commit subjects passed `npx commitlint` with exit code 0.
+  - `git diff --check` passed.
+- **Limitations:** Integration verification ran against the local PostgreSQL 16 Docker Compose service
+  and Supertest in-process Express apps; live Render/Neon deployment verification and GitHub Actions CI
+  will run after push and PR creation.
+- **Lessons learned:** Separating pure configuration parsers (`corsOrigin.ts`) from eager `process.env`
+  parsing (`env.ts`) prevents test-time environment coupling when importing `createApp`. Running manual
+  seeding against the same local PostgreSQL database used by integration tests can affect suites that
+  assert exact global table contents (`levels.test.ts`), so cleaning manual seed rows before full
+  integration runs keeps local verification consistent with clean CI databases.

@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "gameId": "fit",
+  "levelId": 1,
+  "order": 1,
+  "board": {
+    "shape": "custom",
+    "cells": [
+      {
+        "q": 0,
+        "r": 0
+      },
+      {
+        "q": 1,
+        "r": 0
+      },
+      {
+        "q": 0,
+        "r": 1
+      },
+      {
+        "q": 1,
+        "r": 1
+      }
+    ]
+  },
+  "fit": {
+    "pieces": [
+      {
+        "id": 1,
+        "cells": [
+          {
+            "q": 0,
+            "r": 0
+          },
+          {
+            "q": 1,
+            "r": 0
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "cells": [
+          {
+            "q": 0,
+            "r": 0
+          },
+          {
+            "q": 0,
+            "r": 1
+          }
+        ]
+      }
+    ],
+    "scoring": {
+      "maxMoves": [
+        2,
+        3,
+        5
+      ],
+      "maxTimeSeconds": [
+        20,
+        40,
+        90
+      ]
+    }
+  }
+}
