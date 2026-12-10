@@ -132,6 +132,7 @@ async function startServer(): Promise<void> {
       syncProgressService,
     ),
     new LeaderboardController(getLeaderboardService),
+    environment.CORS_ORIGIN,
   );
   const server = app.listen(environment.PORT, '0.0.0.0', () => {
     console.info(`HexaBlock Suite API listening on port ${environment.PORT}.`);
