@@ -8,6 +8,7 @@ export default defineConfig({
       exclude: [
         'src/main.ts',
         'src/infrastructure/database/migrate.ts',
+        'src/infrastructure/database/seed.ts',
         'src/infrastructure/database/PostgresDatabaseClient.ts',
       ],
     },
