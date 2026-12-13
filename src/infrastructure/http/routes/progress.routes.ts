@@ -34,13 +34,19 @@ function entriesAt(value: unknown): ProgressEntryDto[] {
       invalid(field, 'Must be a valid progress entry.');
     }
     if (entry.type === 'score') {
-      if (Object.keys(entry).some((key) => !['type', 'points'].includes(key))) {
+      if (Object.keys(entry).some((key) => !['type', 'points', 'bestTile'].includes(key))) {
         invalid(field, 'Contains a property that is not allowed.');
       }
       if (typeof entry.points !== 'number' || !Number.isInteger(entry.points) || entry.points < 0) {
         invalid(`${field}.points`, 'Must be an integer greater than or equal to 0.');
       }
-      return { type: 'score', points: entry.points };
+      if (entry.bestTile === undefined) {
+        return { type: 'score', points: entry.points };
+      }
+      if (typeof entry.bestTile !== 'number' || !Number.isInteger(entry.bestTile) || entry.bestTile < 2) {
+        invalid(`${field}.bestTile`, 'Must be an integer greater than or equal to 2.');
+      }
+      return { type: 'score', points: entry.points, bestTile: entry.bestTile };
     }
     if (entry.type === 'levelRated') {
       if (Object.keys(entry).some((key) => !['type', 'levelId', 'stars'].includes(key))) {

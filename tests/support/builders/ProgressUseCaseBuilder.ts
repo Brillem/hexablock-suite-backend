@@ -110,6 +110,11 @@ export class ProgressUseCaseBuilder {
     return this;
   }
 
+  thenSavedBestTileIs(bestTile: number): this {
+    expect((this.saveCalls[0] as ScoreRecord).bestTile).toBe(bestTile);
+    return this;
+  }
+
   thenSavedOnceAtInjectedTime(): this {
     expect(this.saveCalls).toHaveLength(1);
     const record = this.saveCalls[0];

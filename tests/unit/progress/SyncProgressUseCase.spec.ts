@@ -91,4 +91,36 @@ describe('SyncProgressUseCase', () => {
       .thenSavedScoreIs(120)
       .thenSavedOnceAtInjectedTime();
   });
+
+  it('should_reject_a_best_tile_when_the_game_is_lines', async () => {
+    // Arrange
+    const progress = new ProgressUseCaseBuilder()
+      .givenSync('lines', ProgressMother.tileEntry(120, 256));
+
+    // Act
+    await progress.whenSyncing();
+
+    // Assert
+    progress
+      .thenErrorMatches(
+        'EntryTypeMismatchError',
+        "Field 'bestTile' is not valid for game 'lines'.",
+      )
+      .thenNoSaveOccurred();
+  });
+
+  it('should_save_the_best_tile_when_a_merge_entry_carries_one', async () => {
+    // Arrange
+    const progress = new ProgressUseCaseBuilder()
+      .givenSync('merge', ProgressMother.tileEntry(120, 256));
+
+    // Act
+    await progress.whenSyncing();
+
+    // Assert
+    progress
+      .thenSavedScoreIs(120)
+      .thenSavedBestTileIs(256)
+      .thenSavedOnceAtInjectedTime();
+  });
 });

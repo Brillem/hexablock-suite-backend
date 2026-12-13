@@ -86,6 +86,65 @@ describe('Progress endpoints with PostgreSQL 16', () => {
       .thenLatestAchievedAtMatchesPrevious();
   });
 
+  it('should_keep_the_highest_best_tile_when_merge_entries_carry_tiles', async () => {
+    // Arrange
+    const progress = getBuilder();
+    await progress.givenUser('first');
+
+    // Act
+    await progress.whenSyncing('merge', [{ type: 'score', points: 200, bestTile: 256 }], 'first');
+
+    // Assert
+    progress.thenLatestProgressIs({ gameId: 'merge', bestScore: 200, bestTile: 256 });
+
+    // Act
+    await progress.whenSyncing('merge', [{ type: 'score', points: 300, bestTile: 64 }], 'first');
+    await progress.whenGettingGame('merge', 'first');
+
+    // Assert
+    progress.thenLatestProgressIs({ gameId: 'merge', bestScore: 300, bestTile: 256 });
+  });
+
+  it('should_return_no_best_tile_when_a_merge_score_has_none', async () => {
+    // Arrange
+    const progress = getBuilder();
+    await progress.givenUser('first');
+
+    // Act
+    await progress.whenSyncing('merge', [{ type: 'score', points: 200 }], 'first');
+
+    // Assert
+    progress.thenLatestProgressIs({ gameId: 'merge', bestScore: 200, bestTile: null });
+  });
+
+  it('should_return_422_when_a_lines_score_carries_a_best_tile', async () => {
+    // Arrange
+    const progress = getBuilder();
+    await progress.givenUser('first');
+
+    // Act
+    await progress.whenSyncing('lines', [{ type: 'score', points: 10, bestTile: 256 }], 'first');
+
+    // Assert
+    progress.thenErrorIs(
+      422,
+      'ENTRY_TYPE_MISMATCH',
+      "Field 'bestTile' is not valid for game 'lines'.",
+    );
+  });
+
+  it('should_return_400_when_a_best_tile_is_invalid', async () => {
+    // Arrange
+    const progress = getBuilder();
+    await progress.givenUser('first');
+
+    // Act
+    await progress.whenSyncing('merge', [{ type: 'score', points: 10, bestTile: 1 }], 'first');
+
+    // Assert
+    progress.thenErrorIs(400, 'VALIDATION_ERROR');
+  });
+
   it('should_keep_the_best_rating_when_a_worse_fit_rating_is_synced', async () => {
     // Arrange
     const progress = getBuilder();

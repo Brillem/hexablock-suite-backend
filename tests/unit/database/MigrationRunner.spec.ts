@@ -22,14 +22,14 @@ describe('MigrationRunner', () => {
 
     // Assert
     builder
-      .thenInitialMigrationWasApplied()
-      .thenInitialMigrationWasExecutedOnce()
+      .thenEveryMigrationWasApplied()
+      .thenEachMigrationWasExecutedOnce()
       .thenNoErrorOccurred();
   });
 
-  it('should_skip_applied_migration_when_runner_starts', async () => {
+  it('should_skip_applied_migrations_when_runner_starts', async () => {
     // Arrange
-    const builder = new MigrationRunnerBuilder().givenInitialMigrationIsAlreadyApplied();
+    const builder = new MigrationRunnerBuilder().givenEveryMigrationIsAlreadyApplied();
 
     // Act
     await builder.whenMigrationsRun();

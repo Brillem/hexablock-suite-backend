@@ -33,6 +33,11 @@ export class SyncProgressUseCase
           `Entry type '${entry.type}' is not valid for game '${command.gameId}'.`,
         );
       }
+      if (entry.type === 'score' && entry.bestTile !== undefined && command.gameId !== 'merge') {
+        throw new EntryTypeMismatchError(
+          `Field 'bestTile' is not valid for game '${command.gameId}'.`,
+        );
+      }
     }
 
     if (command.gameId === 'fit' || command.gameId === 'sort') {

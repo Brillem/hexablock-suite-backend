@@ -139,10 +139,13 @@ paths:
         | gameId | Entry type | Merge rule |
         |---|---|---|
         | lines, merge | score | `bestScore = max(bestScore, points)` |
+        | merge | score with `bestTile` | `bestTile = max(bestTile, entry.bestTile)` |
         | fit | levelRated | `levels[levelId].stars = max(stars, entry.stars)` |
         | sort | levelCompleted | `levels[levelId].bestMoves = min(bestMoves, entry.moves)` |
 
-        The server records `achievedAt` whenever a merge improves a value.
+        The server records `achievedAt` whenever a merge improves a value. For `lines` and
+        `merge`, `achievedAt` follows `bestScore` only: a better `bestTile` alone keeps it.
+        `bestTile` is accepted only for `merge`.
       operationId: syncProgress
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -160,7 +163,7 @@ paths:
                   items: { $ref: '#/components/schemas/ProgressEntry' }
             example:
               entries:
-                - { type: score, points: 1840 }
+                - { type: score, points: 1840, bestTile: 256 }
       responses:
         '200':
           description: The merged record.
@@ -171,12 +174,19 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/LevelNotFound' }
         '422':
-          description: An entry type does not belong to this game, for example a `score` entry for `fit`.
+          description: |
+            An entry type does not belong to this game, for example a `score` entry for `fit`,
+            or a `score` entry for `lines` carries `bestTile`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example:
-                error: { code: ENTRY_TYPE_MISMATCH, message: Entry type 'score' is not valid for game 'fit'. }
+              examples:
+                entryType:
+                  value:
+                    error: { code: ENTRY_TYPE_MISMATCH, message: Entry type 'score' is not valid for game 'fit'. }
+                bestTile:
+                  value:
+                    error: { code: ENTRY_TYPE_MISMATCH, message: Field 'bestTile' is not valid for game 'lines'. }
 
   /leaderboard/{gameId}:
     parameters:
@@ -414,6 +424,10 @@ components:
       properties:
         type: { const: score }
         points: { type: integer, minimum: 0 }
+        bestTile:
+          type: integer
+          minimum: 2
+          description: Hexa Merge only. The highest tile reached in the run.
     LevelRatedEntry:
       type: object
       description: Hexa Fit. Sent only when the level is won.
@@ -437,25 +451,43 @@ components:
       description: The player's merged progress in one game.
       oneOf:
         - $ref: '#/components/schemas/ScoreRecord'
+        - $ref: '#/components/schemas/MergeRecord'
         - $ref: '#/components/schemas/FitRecord'
         - $ref: '#/components/schemas/SortRecord'
       discriminator:
         propertyName: gameId
         mapping:
           lines: '#/components/schemas/ScoreRecord'
-          merge: '#/components/schemas/ScoreRecord'
+          merge: '#/components/schemas/MergeRecord'
           fit: '#/components/schemas/FitRecord'
           sort: '#/components/schemas/SortRecord'
     ScoreRecord:
       type: object
       required: [gameId, bestScore]
       properties:
-        gameId: { type: string, enum: [lines, merge] }
+        gameId: { const: lines }
         bestScore:
           type: [integer, 'null']
           minimum: 0
           description: Null when the player has not finished a game yet.
         achievedAt: { type: [string, 'null'], format: date-time }
+    MergeRecord:
+      type: object
+      required: [gameId, bestScore, bestTile]
+      properties:
+        gameId: { const: merge }
+        bestScore:
+          type: [integer, 'null']
+          minimum: 0
+          description: Null when the player has not finished a game yet.
+        achievedAt:
+          type: [string, 'null']
+          format: date-time
+          description: When `bestScore` was reached.
+        bestTile:
+          type: [integer, 'null']
+          minimum: 2
+          description: The highest tile ever reached. Null when no synced run reported one.
     FitRecord:
       type: object
       required: [gameId, levels]

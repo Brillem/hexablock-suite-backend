@@ -11,8 +11,10 @@ export class MigrationRunnerBuilder {
     return new MigrationRunner(this.databaseClient);
   }
 
-  givenInitialMigrationIsAlreadyApplied(): this {
-    this.databaseClient.givenMigrationIsApplied(SQLMigrationMother.initialSchemaVersion());
+  givenEveryMigrationIsAlreadyApplied(): this {
+    for (const version of SQLMigrationMother.allVersions()) {
+      this.databaseClient.givenMigrationIsApplied(version);
+    }
     return this;
   }
 
@@ -33,8 +35,15 @@ export class MigrationRunnerBuilder {
     return this;
   }
 
-  thenInitialMigrationWasExecutedOnce(): this {
-    expect(this.databaseClient.migrationSqlQueries).toHaveLength(1);
+  thenEveryMigrationWasApplied(): this {
+    for (const version of SQLMigrationMother.allVersions()) {
+      expect(this.databaseClient.hasAppliedMigration(version)).toBe(true);
+    }
+    return this;
+  }
+
+  thenEachMigrationWasExecutedOnce(): this {
+    expect(this.databaseClient.migrationSqlQueries).toHaveLength(SQLMigrationMother.allVersions().length);
     return this;
   }
 
