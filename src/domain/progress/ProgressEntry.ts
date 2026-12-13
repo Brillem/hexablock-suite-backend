@@ -1,6 +1,8 @@
 export interface ScoreEntry {
   readonly type: 'score';
   readonly points: number;
+  /** Hexa Merge only: the highest tile reached in the run. */
+  readonly bestTile?: number;
 }
 
 export interface LevelRatedEntry {

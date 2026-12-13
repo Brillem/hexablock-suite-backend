@@ -12,11 +12,11 @@ export class ProgressMapper {
 
   static toResponse(record: AnyProgressRecord): ProgressRecordDto {
     if (record instanceof ScoreRecord) {
-      return {
-        gameId: record.getGameId() as 'lines' | 'merge',
-        bestScore: record.bestScore,
-        achievedAt: record.achievedAt?.toISOString() ?? null,
-      };
+      const achievedAt = record.achievedAt?.toISOString() ?? null;
+      if (record.getGameId() === 'merge') {
+        return { gameId: 'merge', bestScore: record.bestScore, achievedAt, bestTile: record.bestTile };
+      }
+      return { gameId: 'lines', bestScore: record.bestScore, achievedAt };
     }
     if (record instanceof FitRecord) {
       return {

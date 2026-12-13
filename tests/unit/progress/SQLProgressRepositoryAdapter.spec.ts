@@ -119,4 +119,49 @@ describe('SQLProgressRepositoryAdapter', () => {
     // Assert
     repository.thenNoScoreInsertOccurred();
   });
+
+  it('should_read_the_best_tile_when_a_merge_record_has_one', async () => {
+    // Arrange
+    const repository = new SQLProgressRepositoryAdapterBuilder().givenQueryResponses([
+      { game_id: 'merge', best_score: 210, best_tile: 256, achieved_at: '2026-01-02T00:00:00Z' },
+    ]);
+
+    // Act
+    await repository.whenFindingByGame('user-1', 'merge');
+
+    // Assert
+    repository.thenRecordMatches(
+      ProgressMother.score('merge', 210, new Date('2026-01-02T00:00:00Z'), 'user-1', 256),
+    );
+  });
+
+  it('should_read_no_best_tile_when_a_stored_record_predates_best_tiles', async () => {
+    // Arrange
+    const repository = new SQLProgressRepositoryAdapterBuilder().givenQueryResponses([
+      { game_id: 'merge', best_score: 210, best_tile: null, achieved_at: '2026-01-02T00:00:00Z' },
+    ]);
+
+    // Act
+    await repository.whenFindingByGame('user-1', 'merge');
+
+    // Assert
+    repository.thenRecordMatches(
+      ProgressMother.score('merge', 210, new Date('2026-01-02T00:00:00Z'), 'user-1'),
+    );
+  });
+
+  it('should_keep_the_higher_stored_best_tile_when_a_merge_record_is_saved', async () => {
+    // Arrange
+    const repository = new SQLProgressRepositoryAdapterBuilder().givenQueryResponses([]);
+
+    // Act
+    await repository.whenSaving(
+      ProgressMother.score('merge', 90, new Date('2026-04-05T06:07:08.000Z'), 'user-1', 128),
+    );
+
+    // Assert
+    repository
+      .thenQueryIncludes('best_tile')
+      .thenQueryIncludes('GREATEST(score_progress.best_tile, EXCLUDED.best_tile)');
+  });
 });

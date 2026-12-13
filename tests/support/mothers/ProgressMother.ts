@@ -9,8 +9,9 @@ export class ProgressMother {
     bestScore: number | null = 80,
     achievedAt: Date | null = new Date('2026-01-01T00:00:00.000Z'),
     userId = 'user-1',
+    bestTile: number | null = null,
   ): ScoreRecord {
-    return new ScoreRecord(userId, gameId, bestScore, achievedAt);
+    return new ScoreRecord(userId, gameId, bestScore, achievedAt, bestTile);
   }
 
   static fit(
@@ -29,6 +30,10 @@ export class ProgressMother {
 
   static scoreEntry(points = 80): ProgressEntry {
     return { type: 'score', points };
+  }
+
+  static tileEntry(points: number, bestTile: number): ProgressEntry {
+    return { type: 'score', points, bestTile };
   }
 
   static ratedEntry(levelId = 1, stars = 3): ProgressEntry {

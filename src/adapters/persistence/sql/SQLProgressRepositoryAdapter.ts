@@ -9,6 +9,7 @@ import type { ISQLDatabaseClient } from './ISQLDatabaseClient.js';
 interface ScoreProgressRow {
   game_id: 'lines' | 'merge';
   best_score: number;
+  best_tile: number | null;
   achieved_at: Date | string;
 }
 
@@ -33,7 +34,7 @@ export class SQLProgressRepositoryAdapter implements IProgressRepository {
 
   async findAllByUser(userId: string): Promise<AnyProgressRecord[]> {
     const scores = await this.db.query<ScoreProgressRow>(
-      `SELECT game_id, best_score, achieved_at
+      `SELECT game_id, best_score, best_tile, achieved_at
        FROM score_progress
        WHERE user_id = $1
        ORDER BY game_id ASC`,
@@ -47,7 +48,13 @@ export class SQLProgressRepositoryAdapter implements IProgressRepository {
       [userId],
     );
     const records: AnyProgressRecord[] = scores.map(
-      (row) => new ScoreRecord(userId, row.game_id, row.best_score, date(row.achieved_at)),
+      (row) => new ScoreRecord(
+        userId,
+        row.game_id,
+        row.best_score,
+        date(row.achieved_at),
+        row.best_tile ?? null,
+      ),
     );
     for (const gameId of ['fit', 'sort'] as const) {
       const rows = levels.filter((row) => row.game_id === gameId);
@@ -71,13 +78,15 @@ export class SQLProgressRepositoryAdapter implements IProgressRepository {
   async findByUserAndGame(userId: string, gameId: GameId): Promise<AnyProgressRecord | null> {
     if (gameId === 'lines' || gameId === 'merge') {
       const rows = await this.db.query<ScoreProgressRow>(
-        `SELECT game_id, best_score, achieved_at
+        `SELECT game_id, best_score, best_tile, achieved_at
          FROM score_progress
          WHERE user_id = $1 AND game_id = $2`,
         [userId, gameId],
       );
       const row = rows[0];
-      return row ? new ScoreRecord(userId, gameId, row.best_score, date(row.achieved_at)) : null;
+      return row
+        ? new ScoreRecord(userId, gameId, row.best_score, date(row.achieved_at), row.best_tile ?? null)
+        : null;
     }
     const rows = await this.db.query<LevelProgressRow>(
       `SELECT game_id, level_id, stars, best_moves, achieved_at
@@ -114,9 +123,10 @@ export class SQLProgressRepositoryAdapter implements IProgressRepository {
         throw new Error(`The score record game '${gameId}' is not supported.`);
       }
       await this.db.query(
-        `INSERT INTO score_progress (user_id, game_id, best_score, achieved_at)
-         VALUES ($1, $2, $3, $4)
+        `INSERT INTO score_progress (user_id, game_id, best_score, achieved_at, best_tile)
+         VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (user_id, game_id) DO UPDATE SET
+           best_tile = GREATEST(score_progress.best_tile, EXCLUDED.best_tile),
            best_score = CASE
              WHEN EXCLUDED.best_score > score_progress.best_score THEN EXCLUDED.best_score
              ELSE score_progress.best_score
@@ -125,7 +135,7 @@ export class SQLProgressRepositoryAdapter implements IProgressRepository {
              WHEN EXCLUDED.best_score > score_progress.best_score THEN EXCLUDED.achieved_at
              ELSE score_progress.achieved_at
            END`,
-        [userId, gameId, record.bestScore, record.achievedAt],
+        [userId, gameId, record.bestScore, record.achievedAt, record.bestTile],
       );
       return record;
     }

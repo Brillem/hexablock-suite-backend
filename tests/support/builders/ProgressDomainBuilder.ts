@@ -6,6 +6,13 @@ import { ProgressMother } from '../mothers/ProgressMother.js';
 
 export class ProgressDomainBuilder {
   private readonly originalScore = ProgressMother.score();
+  private readonly originalMerge = ProgressMother.score(
+    'merge',
+    80,
+    new Date('2026-01-01T00:00:00.000Z'),
+    'user-1',
+    128,
+  );
   private readonly originalFit = ProgressMother.fit([
     { levelId: 1, stars: 2, achievedAt: new Date('2026-01-01T00:00:00.000Z') },
   ]);
@@ -19,6 +26,15 @@ export class ProgressDomainBuilder {
   whenMergingScore(points: number, achievedAt: Date): this {
     this.originalScore.merge([{ type: 'score', points }], achievedAt);
     this.scoreResult = this.originalScore;
+    return this;
+  }
+
+  whenMergingTiles(entries: ReadonlyArray<{ points: number; bestTile: number }>, achievedAt: Date): this {
+    this.originalMerge.merge(
+      entries.map((entry) => ({ type: 'score' as const, ...entry })),
+      achievedAt,
+    );
+    this.scoreResult = this.originalMerge;
     return this;
   }
 
@@ -42,6 +58,11 @@ export class ProgressDomainBuilder {
   thenScoreIsOriginal(): this {
     expect(this.scoreResult?.bestScore).toBe(80);
     expect(this.scoreResult?.achievedAt).toEqual(new Date('2026-01-01T00:00:00.000Z'));
+    return this;
+  }
+
+  thenBestTileIs(bestTile: number | null): this {
+    expect(this.scoreResult?.bestTile).toBe(bestTile);
     return this;
   }
 

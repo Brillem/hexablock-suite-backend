@@ -14,7 +14,7 @@
 
 This repository provides the REST API that the client consumes to:
 - **Authenticate players** with username/password credentials and stateless JWT bearer tokens (`player` and `admin` roles).
-- **Synchronize player progress** using one merged record per `(user, gameId)` (highest score for `lines`/`merge`, highest stars per level for `fit`, fewest moves per level for `sort`).
+- **Synchronize player progress** using one merged record per `(user, gameId)` (highest score for `lines`/`merge`, plus the highest tile reached for `merge`, highest stars per level for `fit`, fewest moves per level for `sort`).
 - **Serve paginated global leaderboards** parameterized by `gameId` (and `levelId` for level-based games) with deterministic tie-breaking.
 - **Publish and manage level definitions** for level-based variants (`fit` and `sort`) under a polymorphic schema with public reads and admin-protected writes.
 - **Monitor service health** against live PostgreSQL connectivity (`GET /health`).
