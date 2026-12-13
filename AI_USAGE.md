@@ -254,6 +254,18 @@ were shared in AI prompts.
 
 ---
 
+### Entry #19 — Restyle the backend diagrams to match the game client and export them
+
+- **Date / Commit(s) / PR:** `2026-12-13` · Branch `docs/diagram-style` from `main`.
+- **Tool & model:** Claude Code (`Claude Opus`).
+- **Task:** Make both backend diagrams visually consistent with the game client's diagrams, check that the class diagram is legible, export PNGs and show them in `README.md`.
+- **Prompt (faithful paraphrase):** Go through the backend diagrams so they are aesthetically consistent with the app's diagrams, and check that the class diagram is legible, opening the images if necessary.
+- **Result:** Rebuilt `docs/backend-clean-architecture.drawio` in the client's layer style (layer colors, white Courier New chips, inward dependency arrows). Recolored `docs/backend_class_diagram.drawio` with the client's class-diagram palette (adapters `#D5E8D4`/`#82B366`, notes `#FFF9B2`, dark text, neutral edges), rerouted 23 edges and moved two overlapping boxes. Exported `docs/images/backend-clean-architecture.png` and `docs/images/backend-class-diagram.png` and replaced the Mermaid sketch and the pending-PR note in `README.md` with both images and links to the editable sources.
+- **Team decisions & modifications:** The layer diagram lists only classes that exist in `src/`; `ILevelFileSource` is drawn in infrastructure because it is declared in `LevelSeeder.ts`.
+- **Verification & lessons / limitations:** `xmllint --noout` passed on both files. An edge-crossing checker over the SVG export went from 48 crossings to 0 on the class diagram. Full-size crops of both PNGs were inspected visually. Large PNG exports from the draw.io CLI were truncated, so the images were exported through a cropped PDF.
+
+---
+
 ## Critical evaluation
 
 ### 1. Approximate percentage of AI-assisted code
