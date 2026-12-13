@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net">
+  <diagram name="BACKEND CLEAN ARCHITECTURE LAYERS" id="hexablock-backend-clean-layers-v1">
+    <mxGraphModel dx="2400" dy="2000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="2380" pageHeight="1980" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="hdr_title" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FAFAFA;strokeColor=#424242;strokeWidth=2;align=left;verticalAlign=middle;fontSize=12;fontColor=#1A1A1A;spacingLeft=10;" value="&lt;b&gt;HexaBlock Suite Backend — Clean Architecture Layers Diagram (Dependency Rule)&lt;/b&gt;&lt;br&gt;All source-code dependencies point strictly &lt;b&gt;inward&lt;/b&gt; toward Layer 1 (Domain). Enforced in CI by &lt;code&gt;scripts/check-clean-architecture.mjs&lt;/code&gt;." vertex="1">
+          <mxGeometry height="60" width="1020" x="40" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_l1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;" value="&lt;b&gt;Layer 1 · Domain&lt;/b&gt;&lt;br&gt;src/domain/" vertex="1">
+          <mxGeometry height="56" width="185" x="1085" y="22" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_l2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1D5E7;strokeColor=#9673A6;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;" value="&lt;b&gt;Layer 2 · Application&lt;/b&gt;&lt;br&gt;src/application/" vertex="1">
+          <mxGeometry height="56" width="185" x="1285" y="22" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_l3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1E3A5F;strokeColor=#0D1B2A;strokeWidth=2;fontSize=11;fontColor=#FFFFFF;" value="&lt;b&gt;Layer 3 · Adapters&lt;/b&gt;&lt;br&gt;src/adapters/" vertex="1">
+          <mxGeometry height="56" width="185" x="1485" y="22" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_l4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;" value="&lt;b&gt;Layer 4 · Infrastructure&lt;/b&gt;&lt;br&gt;src/infrastructure/ + main.ts" vertex="1">
+          <mxGeometry height="56" width="200" x="1685" y="22" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_port" parent="1" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 3;fillColor=#FFFFFF;strokeColor=#6A1B9A;strokeWidth=2.5;fontSize=11;fontColor=#4A148C;align=center;verticalAlign=middle;" value="&lt;b&gt;Port (Interface)&lt;/b&gt;&lt;br&gt;Dashed border" vertex="1">
+          <mxGeometry height="56" width="165" x="1905" y="22" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_adap" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1E3A5F;strokeColor=#0D1B2A;strokeWidth=2;fontSize=11;fontColor=#FFFFFF;align=center;verticalAlign=middle;" value="&lt;b&gt;Adapter (Impl)&lt;/b&gt;&lt;br&gt;Solid border" vertex="1">
+          <mxGeometry height="56" width="165" x="2085" y="22" as="geometry" />
+        </mxCell>
+        <mxCell id="ring_l4" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;strokeWidth=3.5;" value="" vertex="1">
+          <mxGeometry height="1640" width="1840" x="260" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="ring_l3" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D6E0EB;strokeColor=#1E3A5F;strokeWidth=3.5;" value="" vertex="1">
+          <mxGeometry height="1250" width="1420" x="470" y="395" as="geometry" />
+        </mxCell>
+        <mxCell id="ring_l2" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E1D5E7;strokeColor=#9673A6;strokeWidth=3.5;" value="" vertex="1">
+          <mxGeometry height="850" width="980" x="690" y="595" as="geometry" />
+        </mxCell>
+        <mxCell id="ring_l1" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;strokeWidth=3.5;" value="" vertex="1">
+          <mxGeometry height="450" width="530" x="915" y="795" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_l4" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=1;fontColor=#1A1A1A;" value="LAYER 4 · FRAMEWORKS &amp;amp; DRIVERS (src/infrastructure/ + src/main.ts)" vertex="1">
+          <mxGeometry height="28" width="640" x="860" y="215" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_l3" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=1;fontColor=#0D1B2A;" value="LAYER 3 · INTERFACE ADAPTERS (src/adapters/)" vertex="1">
+          <mxGeometry height="28" width="480" x="940" y="412" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_l2" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=1;fontColor=#1A1A1A;" value="LAYER 2 · APPLICATION / USE CASES (src/application/)" vertex="1">
+          <mxGeometry height="28" width="480" x="940" y="612" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_l1" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=1;fontColor=#1A1A1A;" value="LAYER 1 · DOMAIN (src/domain/)" vertex="1">
+          <mxGeometry height="28" width="340" x="1010" y="812" as="geometry" />
+        </mxCell>
+        <mxCell id="ext_http" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#616161;strokeWidth=2;fontSize=11;fontColor=#212121;align=center;verticalAlign=middle;" value="&lt;b&gt;Express 5 HTTP&lt;/b&gt;&lt;br&gt;Client: hexablock-suite-app&lt;br&gt;(Flutter)" vertex="1">
+          <mxGeometry height="85" width="190" x="40" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="ext_swg" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#616161;strokeWidth=2;fontSize=11;fontColor=#212121;align=center;verticalAlign=middle;" value="&lt;b&gt;Swagger UI&lt;/b&gt;&lt;br&gt;OpenAPI 3.1&lt;br&gt;(/api/docs)" vertex="1">
+          <mxGeometry height="75" width="190" x="40" y="560" as="geometry" />
+        </mxCell>
+        <mxCell id="ext_sec" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#616161;strokeWidth=2;fontSize=11;fontColor=#212121;align=center;verticalAlign=middle;" value="&lt;b&gt;JWT &amp;amp; bcryptjs&lt;/b&gt;&lt;br&gt;jsonwebtoken / bcryptjs" vertex="1">
+          <mxGeometry height="75" width="190" x="40" y="1340" as="geometry" />
+        </mxCell>
+        <mxCell id="ext_pg" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#F5F5F5;strokeColor=#616161;strokeWidth=2;fontSize=11;fontColor=#212121;align=center;verticalAlign=middle;" value="&lt;b&gt;PostgreSQL 16&lt;/b&gt;&lt;br&gt;pg.Pool · JSONB&lt;br&gt;(Docker / Neon)" vertex="1">
+          <mxGeometry height="105" width="185" x="2130" y="1180" as="geometry" />
+        </mxCell>
+        <mxCell id="ext_fs" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#616161;strokeWidth=2;fontSize=11;fontColor=#212121;align=center;verticalAlign=middle;" value="&lt;b&gt;File System&lt;/b&gt;&lt;br&gt;migrations/*.sql&lt;br&gt;seeds/levels/**/*.json" vertex="1">
+          <mxGeometry height="85" width="185" x="2130" y="640" as="geometry" />
+        </mxCell>
+        <mxCell id="l4_main" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#6C8EBF;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;align=center;verticalAlign=middle;" value="&lt;b&gt;Composition Root&lt;/b&gt;&lt;br&gt;src/main.ts&lt;br&gt;(DI Wiring, AOP Chain, SIGTERM)" vertex="1">
+          <mxGeometry height="62" width="350" x="1005" y="255" as="geometry" />
+        </mxCell>
+        <mxCell id="l4_http" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#6C8EBF;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;align=center;verticalAlign=middle;" value="&lt;b&gt;Express App &amp;amp; Routes&lt;/b&gt;&lt;br&gt;createApp · 5 *.routes.ts&lt;br&gt;createCorsMiddleware · notFoundHandler" vertex="1">
+          <mxGeometry height="80" width="240" x="350" y="480" as="geometry" />
+        </mxCell>
+        <mxCell id="l4_mw" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#6C8EBF;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;align=center;verticalAlign=middle;" value="&lt;b&gt;HTTP Middlewares &amp;amp; Swagger&lt;/b&gt;&lt;br&gt;JwtAuthMiddleware · createErrorHandler&lt;br&gt;configureSwagger (/api/docs) · EnvConfig" vertex="1">
+          <mxGeometry height="88" width="235" x="280" y="790" as="geometry" />
+        </mxCell>
+        <mxCell id="l4_sec" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#6C8EBF;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;align=center;verticalAlign=middle;" value="&lt;b&gt;Security &amp;amp; Log Drivers&lt;/b&gt;&lt;br&gt;JwtTokenService · BcryptPasswordHasher&lt;br&gt;ConsoleLogger · HealthCheckDriver" vertex="1">
+          <mxGeometry height="85" width="240" x="330" y="1280" as="geometry" />
+        </mxCell>
+        <mxCell id="l4_pg" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#6C8EBF;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;align=center;verticalAlign=middle;" value="&lt;b&gt;PostgresDatabaseClient&lt;/b&gt;&lt;br&gt;«Adapter» (pg.Pool · TLS)&lt;br&gt;implements ISQLDatabaseClient" vertex="1">
+          <mxGeometry height="82" width="230" x="1780" y="1270" as="geometry" />
+        </mxCell>
+        <mxCell id="l4_cli" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#6C8EBF;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;align=center;verticalAlign=middle;" value="&lt;b&gt;Migrations &amp;amp; Level Seeder&lt;/b&gt;&lt;br&gt;MigrationRunner · migrate.ts&lt;br&gt;LevelSeeder · FsLevelFileSource · seed.ts" vertex="1">
+          <mxGeometry height="88" width="235" x="1790" y="640" as="geometry" />
+        </mxCell>
+        <mxCell id="l3_auth" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1E3A5F;strokeColor=#0D1B2A;strokeWidth=2;fontSize=11;fontColor=#FFFFFF;align=center;verticalAlign=middle;" value="&lt;b&gt;Auth Adapters&lt;/b&gt;&lt;br&gt;AuthController · AuthMapper&lt;br&gt;CredentialsDto · AuthResponseDto" vertex="1">
+          <mxGeometry height="74" width="210" x="560" y="640" as="geometry" />
+        </mxCell>
+        <mxCell id="l3_prog" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1E3A5F;strokeColor=#0D1B2A;strokeWidth=2;fontSize=11;fontColor=#FFFFFF;align=center;verticalAlign=middle;" value="&lt;b&gt;Progress Adapters&lt;/b&gt;&lt;br&gt;ProgressController · ProgressMapper&lt;br&gt;SyncProgressRequestDto · ProgressRecordDto" vertex="1">
+          <mxGeometry height="76" width="225" x="510" y="960" as="geometry" />
+        </mxCell>
+        <mxCell id="l3_lead" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1E3A5F;strokeColor=#0D1B2A;strokeWidth=2;fontSize=11;fontColor=#FFFFFF;align=center;verticalAlign=middle;" value="&lt;b&gt;Leaderboard Adapters&lt;/b&gt;&lt;br&gt;LeaderboardController · LeaderboardMapper&lt;br&gt;LeaderboardPageDto · LeaderboardItemDto" vertex="1">
+          <mxGeometry height="76" width="230" x="560" y="1260" as="geometry" />
+        </mxCell>
+        <mxCell id="l3_lvl" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1E3A5F;strokeColor=#0D1B2A;strokeWidth=2;fontSize=11;fontColor=#FFFFFF;align=center;verticalAlign=middle;" value="&lt;b&gt;Levels Adapters&lt;/b&gt;&lt;br&gt;LevelController · LevelMapper&lt;br&gt;LevelRequestDto · StoredLevelResponseDto" vertex="1">
+          <mxGeometry height="76" width="220" x="1580" y="640" as="geometry" />
+        </mxCell>
+        <mxCell id="l3_hlth" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1E3A5F;strokeColor=#0D1B2A;strokeWidth=2;fontSize=11;fontColor=#FFFFFF;align=center;verticalAlign=middle;" value="&lt;b&gt;Health &amp;amp; Error Adapters&lt;/b&gt;&lt;br&gt;HealthController · HealthMapper&lt;br&gt;HealthResponseDto · ErrorResponseDto" vertex="1">
+          <mxGeometry height="74" width="215" x="1620" y="960" as="geometry" />
+        </mxCell>
+        <mxCell id="l3_sql" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1E3A5F;strokeColor=#0D1B2A;strokeWidth=2;fontSize=11;fontColor=#FFFFFF;align=center;verticalAlign=middle;" value="&lt;b&gt;SQL Repository Adapters (Option B)&lt;/b&gt;&lt;br&gt;SQLUserRepositoryAdapter · SQLProgressRepositoryAdapter&lt;br&gt;SQLLeaderboardRepositoryAdapter · SQLLevelRepositoryAdapter" vertex="1">
+          <mxGeometry height="78" width="390" x="900" y="1465" as="geometry" />
+        </mxCell>
+        <mxCell id="l3_idb" parent="1" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 3;fillColor=#FFFFFF;strokeColor=#1E3A5F;strokeWidth=2.5;fontSize=11;fontColor=#0D1B2A;align=center;verticalAlign=middle;" value="&lt;b&gt;«interface» ISQLDatabaseClient&lt;/b&gt;&lt;br&gt;query&amp;lt;TRow&amp;gt;(sql, params) — zero pg imports in Layer 3" vertex="1">
+          <mxGeometry height="62" width="290" x="1320" y="1475" as="geometry" />
+        </mxCell>
+        <mxCell id="l2_aop" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3ECF6;strokeColor=#9673A6;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;align=center;verticalAlign=middle;" value="&lt;b&gt;SOLID AOP Decorators&lt;/b&gt;&lt;br&gt;LoggingCommandServiceDecorator (REDACTED, slowThreshold)&lt;br&gt;AuthorizationCommandServiceDecorator (IAuthorizedCommand)" vertex="1">
+          <mxGeometry height="72" width="410" x="975" y="655" as="geometry" />
+        </mxCell>
+        <mxCell id="l2_cmd" parent="1" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 3;fillColor=#FFFFFF;strokeColor=#6A1B9A;strokeWidth=2.5;fontSize=11;fontColor=#4A148C;align=center;verticalAlign=middle;" value="&lt;b&gt;«interface» ICommandService&amp;lt;TCommand, TResult&amp;gt;&lt;/b&gt;&lt;br&gt;execute(command: TCommand) : Promise&amp;lt;TResult&amp;gt;" vertex="1">
+          <mxGeometry height="50" width="370" x="995" y="740" as="geometry" />
+        </mxCell>
+        <mxCell id="l2_uc_l" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3ECF6;strokeColor=#9673A6;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;align=center;verticalAlign=middle;" value="&lt;b&gt;Use Cases (Auth &amp;amp; Progress)&lt;/b&gt;&lt;br&gt;RegisterUser · Login&lt;br&gt;GetAllProgress · GetGameProgress&lt;br&gt;SyncProgress" vertex="1">
+          <mxGeometry height="110" width="185" x="725" y="920" as="geometry" />
+        </mxCell>
+        <mxCell id="l2_uc_r" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3ECF6;strokeColor=#9673A6;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;align=center;verticalAlign=middle;" value="&lt;b&gt;Use Cases (Levels, Board, Health)&lt;/b&gt;&lt;br&gt;ListLevels · GetLevel · PutLevel&lt;br&gt;GetLeaderboard · HealthCheck" vertex="1">
+          <mxGeometry height="110" width="185" x="1455" y="920" as="geometry" />
+        </mxCell>
+        <mxCell id="l2_ports" parent="1" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 3;fillColor=#FFFFFF;strokeColor=#6A1B9A;strokeWidth=2.5;fontSize=11;fontColor=#4A148C;align=center;verticalAlign=middle;" value="&lt;b&gt;Application Output Ports (9 Interfaces)&lt;/b&gt;&lt;br&gt;IUserRepository · IProgressRepository · ILeaderboardRepository&lt;br&gt;ILevelRepository ──▷ ILevelExistencePort (ISP)&lt;br&gt;IPasswordHasher · ITokenService · ILoggerPort · IHealthCheckPort" vertex="1">
+          <mxGeometry height="88" width="510" x="925" y="1295" as="geometry" />
+        </mxCell>
+        <mxCell id="l1_auth" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF9E6;strokeColor=#D6B656;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;align=center;verticalAlign=middle;" value="&lt;b&gt;Auth &amp;amp; Shared&lt;/b&gt;&lt;br&gt;User · Username · UserRole&lt;br&gt;GameId · LevelGameId · HealthStatus" vertex="1">
+          <mxGeometry height="78" width="200" x="970" y="865" as="geometry" />
+        </mxCell>
+        <mxCell id="l1_err" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF9E6;strokeColor=#D6B656;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;align=center;verticalAlign=middle;" value="&lt;b&gt;DomainError Hierarchy&lt;/b&gt;&lt;br&gt;DomainError + 7 contract errors&lt;br&gt;(400, 401, 403, 404, 409, 422)" vertex="1">
+          <mxGeometry height="78" width="200" x="1190" y="865" as="geometry" />
+        </mxCell>
+        <mxCell id="l1_prog" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF9E6;strokeColor=#D6B656;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;align=center;verticalAlign=middle;" value="&lt;b&gt;Progress Model&lt;/b&gt;&lt;br&gt;ProgressRecord&amp;lt;TEntry&amp;gt;&lt;br&gt;ScoreRecord · FitRecord · SortRecord&lt;br&gt;ProgressEntry" vertex="1">
+          <mxGeometry height="95" width="210" x="960" y="965" as="geometry" />
+        </mxCell>
+        <mxCell id="l1_lvl" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF9E6;strokeColor=#D6B656;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;align=center;verticalAlign=middle;" value="&lt;b&gt;Levels &amp;amp; Board Shapes&lt;/b&gt;&lt;br&gt;StoredLevel&amp;lt;TConfig&amp;gt; · Color&lt;br&gt;IBoardShapeSpec (Radius/Custom)&lt;br&gt;ILevelValidator&amp;lt;TConfig&amp;gt; (Fit/Sort)" vertex="1">
+          <mxGeometry height="95" width="210" x="1190" y="965" as="geometry" />
+        </mxCell>
+        <mxCell id="l1_rank" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF9E6;strokeColor=#D6B656;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;align=center;verticalAlign=middle;" value="&lt;b&gt;Ranking Policies («Strategy»)&lt;/b&gt;&lt;br&gt;IRankingPolicy · LeaderboardPage · LeaderboardItem&lt;br&gt;HighScore · Stars · FewestMoves" vertex="1">
+          <mxGeometry height="72" width="360" x="1000" y="1082" as="geometry" />
+        </mxCell>
+        <mxCell id="flow_panel" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFDE7;strokeColor=#B7950B;strokeWidth=2;fontSize=11;fontColor=#1A1A1A;align=center;verticalAlign=middle;" value="&lt;b&gt;Boundary Crossing Flow (DIP + AOP + Option B):&lt;/b&gt;&lt;br&gt;Express Route (L4) ──▶ Controller (L3) ──▶ &lt;b&gt;ICommandService&lt;/b&gt; [Logging → Auth Decorators] (L2) ──▶ Use Case (L2) ──▶ &lt;b&gt;Output Port&lt;/b&gt; (L2) ◀╌╌ SQL*RepositoryAdapter (L3) ──▶ &lt;b&gt;ISQLDatabaseClient&lt;/b&gt; (L3) ◀╌╌ PostgresDatabaseClient (L4) ──▶ PostgreSQL 16" vertex="1">
+          <mxGeometry height="62" width="2120" x="120" y="1875" as="geometry" />
+        </mxCell>
+        <mxCell id="arr_ext_http" edge="1" parent="1" source="ext_http" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#37474F;strokeWidth=2;endArrow=classic;endFill=1;endSize=9;fontSize=10;fontColor=#263238;" target="l4_http">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arr_ext_swg" edge="1" parent="1" source="ext_swg" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#37474F;strokeWidth=2;endArrow=classic;endFill=1;endSize=9;fontSize=10;fontColor=#263238;" target="l4_mw">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arr_l4_l3_a" edge="1" parent="1" source="l4_http" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B71C1C;strokeWidth=2.5;endArrow=classic;endFill=1;endSize=10;fontSize=10;fontStyle=1;fontColor=#B71C1C;" target="l3_auth" value="calls">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arr_l4_l3_p" edge="1" parent="1" source="l4_mw" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B71C1C;strokeWidth=2.5;endArrow=classic;endFill=1;endSize=10;fontSize=10;fontStyle=1;fontColor=#B71C1C;" target="l3_prog" value="AuthPrincipal">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arr_l4_l2_sec" edge="1" parent="1" source="l4_sec" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;strokeColor=#1E3A5F;strokeWidth=2;endArrow=block;endFill=0;endSize=12;fontSize=10;fontColor=#0D1B2A;" target="l2_ports" value="implements">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arr_l4_l3_pg" edge="1" parent="1" source="l4_pg" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;strokeColor=#1E3A5F;strokeWidth=2;endArrow=block;endFill=0;endSize=12;fontSize=10;fontColor=#0D1B2A;" target="l3_idb" value="implements">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arr_l4_ext_pg" edge="1" parent="1" source="l4_pg" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#37474F;strokeWidth=2;endArrow=classic;endFill=1;endSize=9;fontSize=10;fontColor=#263238;" target="ext_pg" value="pg.Pool">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arr_l4_ext_fs" edge="1" parent="1" source="l4_cli" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#37474F;strokeWidth=2;endArrow=classic;endFill=1;endSize=9;fontSize=10;fontColor=#263238;" target="ext_fs" value="reads">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arr_l4_cli_l2" edge="1" parent="1" source="l4_cli" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B71C1C;strokeWidth=2.5;endArrow=classic;endFill=1;endSize=10;fontSize=10;fontStyle=1;fontColor=#B71C1C;" target="l2_cmd" value="PutLevel">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arr_l3_l2_auth" edge="1" parent="1" source="l3_auth" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B71C1C;strokeWidth=2.5;endArrow=classic;endFill=1;endSize=10;fontSize=10;fontStyle=1;fontColor=#B71C1C;" target="l2_cmd" value="ICommandService">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arr_l3_l2_lvl" edge="1" parent="1" source="l3_lvl" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B71C1C;strokeWidth=2.5;endArrow=classic;endFill=1;endSize=10;fontSize=10;fontStyle=1;fontColor=#B71C1C;" target="l2_cmd" value="ICommandService">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arr_l3_l2_sql" edge="1" parent="1" source="l3_sql" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;strokeColor=#1E3A5F;strokeWidth=2;endArrow=block;endFill=0;endSize=12;fontSize=10;fontColor=#0D1B2A;" target="l2_ports" value="implements">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arr_l3_sql_idb" edge="1" parent="1" source="l3_sql" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B71C1C;strokeWidth=2.5;endArrow=classic;endFill=1;endSize=10;fontSize=10;fontStyle=1;fontColor=#B71C1C;" target="l3_idb" value="uses">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arr_l2_uc_l1_l" edge="1" parent="1" source="l2_uc_l" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B71C1C;strokeWidth=2.5;endArrow=classic;endFill=1;endSize=10;fontSize=10;fontStyle=1;fontColor=#B71C1C;" target="l1_prog" value="Domain">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arr_l2_uc_l1_r" edge="1" parent="1" source="l2_uc_r" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B71C1C;strokeWidth=2.5;endArrow=classic;endFill=1;endSize=10;fontSize=10;fontStyle=1;fontColor=#B71C1C;" target="l1_lvl" value="Domain">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arr_l2_aop_cmd" edge="1" parent="1" source="l2_aop" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;strokeColor=#1E3A5F;strokeWidth=2;endArrow=block;endFill=0;endSize=12;fontSize=10;fontColor=#0D1B2A;" target="l2_cmd" value="decorates">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
