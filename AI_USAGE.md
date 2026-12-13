@@ -238,6 +238,20 @@ were shared in AI prompts.
   - Audited every historical entry's PR number and commit hash against `git log --oneline`, removing all leftover placeholders and draft notes.
 - **Verification & lessons / limitations:** Validated `docs/openapi.yaml` YAML syntax and `$ref` resolution, verified every relative Markdown file link in `README.md` and `AI_USAGE.md`, and ran `npm run typecheck`, `npm run lint`, `node scripts/check-clean-architecture.mjs`, `npm test`, `git diff --check`, and `npx commitlint` on the proposed commit messages.
 
+### Entry #18 — Align backend UML class diagram with `src/` and create Clean Architecture layers diagram
+
+- **Date / Commit(s) / PR:** `2026-12-12` · Branch `docs/backend-diagrams` stacked on `docs/backend-documentation` (atomic commits pending explicit user approval; PR target: `docs/backend-documentation` / `main`).
+- **Tool & model:** Google Antigravity (`Gemini`).
+- **Task:** Update `docs/backend_class_diagram.drawio` to achieve 1:1 alignment with `src/` and explicitly annotate GoF design patterns with UML stereotypes (Section 4.1), and create the initial editable four-ring Clean Architecture layers diagram in `docs/backend-clean-architecture.drawio` (Section 4.2).
+- **Prompt (faithful paraphrase):** Create stacked branch `docs/backend-diagrams` from `docs/backend-documentation`, run a complete inventory of `src/` against `docs/backend_class_diagram.drawio`, and present the exact renames, missing components, GoF stereotypes, and Clean Architecture four-ring layout before editing. After explicit approval, update `docs/backend_class_diagram.drawio` (preserving layer palette, `parent="1"`, `page="0"`, `overflow=fill;`, GoF stereotypes `«Decorator»`, `«Command»`, `«Strategy»`, `«Adapter»`, `«Factory Method»`, ISP `ILevelExistencePort`, updated `LoggingCommandServiceDecorator`, `GetGameProgressUseCase`, migrations, seeder, CORS, routes, and GoF legend/notes), create `docs/backend-clean-architecture.drawio` (using a soft Layer 3 ring tint `#D6E0EB` with solid `#1E3A5F` adapter boxes for arrow legibility), record `Entry #18` in `AI_USAGE.md`, remove all temporary scripts, and verify XML validity, edge integrity, symbol coverage, architecture guard, unit tests, and Commitlint without touching code or exporting images.
+- **Result:** Updated `docs/backend_class_diagram.drawio` (128 vertices including all missing Layer 2/3/4 classes, ISP `ILevelExistencePort`, GoF stereotypes, GoF legend block, and AOP/Option B UML notes), created `docs/backend-clean-architecture.drawio` (4 concentric rings, external systems, inward Dependency Rule arrows, boundary-crossing mini-flow, and Port vs. Adapter legend), and added this `Entry #18` to `AI_USAGE.md`.
+- **Team decisions & modifications:**
+  - Applied UML stereotypes strictly for `«interface»` and real GoF design patterns (`«Decorator»`, `«Command»`, `«Strategy»`, `«Adapter»`, `«Factory Method»`), omitting DDD stereotypes (`«Entity»`, `«ValueObject»`, `«AggregateRoot»`).
+  - Rewired `SyncProgressUseCase` and `GetLeaderboardUseCase` to the segregated `ILevelExistencePort` (ISP) and added `ILevelRepository ──▷ ILevelExistencePort`.
+  - Used a soft blue tint (`#D6E0EB`) for the Layer 3 ring background in `docs/backend-clean-architecture.drawio` while keeping solid dark blue (`#1E3A5F`) on the Layer 3 adapter boxes so inward dependency arrows remain clearly legible.
+  - Deferred visual polishing and `.svg`/`.png` exports (as well as `README.md` image links) to a subsequent visual-refinement pass.
+- **Verification & lessons / limitations:** Validated both `.drawio` files programmatically with Node for well-formed XML, unique cell IDs, valid `source`/`target` edge references, 100% presence of core `src/` classes/interfaces, and all five GoF stereotypes; ran `node scripts/check-clean-architecture.mjs`, `npm test`, `git status --short`, `git diff --check`, and `npx commitlint` on the proposed commit messages. All temporary helper scripts were removed after verification. Limitation: final visual routing and SVG/PNG export will be inspected manually in diagrams.net before updating `README.md`.
+
 ---
 
 ## Critical evaluation
