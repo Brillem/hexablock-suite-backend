@@ -252,6 +252,16 @@ were shared in AI prompts.
   - Deferred visual polishing and `.svg`/`.png` exports (as well as `README.md` image links) to a subsequent visual-refinement pass.
 - **Verification & lessons / limitations:** Validated both `.drawio` files programmatically with Node for well-formed XML, unique cell IDs, valid `source`/`target` edge references, 100% presence of core `src/` classes/interfaces, and all five GoF stereotypes; ran `node scripts/check-clean-architecture.mjs`, `npm test`, `git status --short`, `git diff --check`, and `npx commitlint` on the proposed commit messages. All temporary helper scripts were removed after verification. Limitation: final visual routing and SVG/PNG export will be inspected manually in diagrams.net before updating `README.md`.
 
+### Entry #19 — Store the best Hexa Merge tile in player progress
+
+- **Date / Commit(s) / PR:** `2026-12-13` · Branch `feat/merge-best-tile` (local commits, not pushed; PR target: `main`).
+- **Tool & model:** Claude Code (`Claude Opus 5.5`).
+- **Task:** Extend the progress contract so Hexa Merge stores and returns the highest tile a player has reached, for the app's new 256 goal with endless play after it.
+- **Prompt (faithful paraphrase):** Read the progress contract in `docs/openapi.yaml` and `src/`, and change it as needed to store and return Merge's best tile, keeping old records loadable. Write a failing test first for each rule, run the backend lint, build and test suites, and do not push.
+- **Result:** `ScoreEntry` accepts an optional `bestTile` (integer, at least 2), valid only for `merge`; a `lines` entry with it returns `422 ENTRY_TYPE_MISMATCH`. `ScoreRecord` keeps `bestTile = max(bestTile, entry.bestTile)` without moving `achievedAt`, which still follows `bestScore`. Migration `002_merge_best_tile.sql` adds a nullable `score_progress.best_tile` column, so existing rows read as `null`, and the upsert keeps the higher value with `GREATEST`. `docs/openapi.yaml` adds a `MergeRecord` schema (`bestTile: integer | null`) for `gameId` `merge`; `lines` keeps `ScoreRecord` without the field.
+- **Team decisions & modifications:** Pending user review.
+- **Verification & lessons / limitations:** RED observed for the record merge, use-case validation and SQL adapter tests before implementation. `npm run typecheck`, `npm run lint`, `npm run build`, `npm run check:architecture` and `npm test` (137 tests) passed. `npm run db:migrate` and `npm run test:integration` (75 tests) passed against a temporary PostgreSQL 16 container on port 55432. The `MigrationRunner` unit tests now cover every migration file instead of assuming one. The app must reach a backend with this change before it sends `bestTile`, because older backends reject unknown entry fields with `400`.
+
 ---
 
 ## Critical evaluation
