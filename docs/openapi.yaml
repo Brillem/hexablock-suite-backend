@@ -15,12 +15,33 @@ info:
     `gameId` maps to the client's `HexaModes`: `lines` = HexaLine, `fit` = HexaFit,
     `sort` = HexaSort, `merge` = HexaMerge.
 tags:
+  - name: health
   - name: auth
   - name: progress
   - name: leaderboard
   - name: levels
 
 paths:
+  /health:
+    get:
+      tags: [health]
+      summary: Check service and database health
+      description: Verifies that the API process is running and can reach PostgreSQL (`SELECT 1`).
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service and database are healthy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthResponse' }
+        '500':
+          description: Database connectivity check failed or an unexpected internal error occurred.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: { code: INTERNAL_SERVER_ERROR, message: An unexpected error occurred. }
+
   /auth/register:
     post:
       tags: [auth]
@@ -318,6 +339,13 @@ components:
             error: { code: LEVEL_NOT_FOUND, message: Level 'fit-99' does not exist. }
 
   schemas:
+    HealthResponse:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status: { const: ok }
+
     GameId:
       type: string
       enum: [lines, fit, sort, merge]
