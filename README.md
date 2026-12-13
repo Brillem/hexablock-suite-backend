@@ -87,45 +87,21 @@ src/
 
 ### Layered Architecture Diagram
 
-```mermaid
-flowchart TD
-  subgraph L4["Layer 4 — Infrastructure & Composition Root (src/infrastructure, src/main.ts)"]
-    HTTP["Express App, Routes & Middlewares<br/>(CORS, JWT Auth, Swagger, Error Handler)"]
-    PG["PostgresDatabaseClient (pg)"]
-    SEC["JwtTokenService & BcryptPasswordHasher"]
-    CLI["MigrationRunner & LevelSeeder CLI"]
-  end
+<p align="center">
+  <img src="docs/images/backend-clean-architecture.png" alt="Backend Clean Architecture layers" width="760">
+</p>
+<p align="center"><sub>Editable source: <a href="docs/backend-clean-architecture.drawio"><code>docs/backend-clean-architecture.drawio</code></a></sub></p>
 
-  subgraph L3["Layer 3 — Interface Adapters (src/adapters)"]
-    CTRL["Controllers, DTOs & Mappers"]
-    SQLA["SQL*RepositoryAdapters"]
-    SQLP["ISQLDatabaseClient"]
-  end
+Every source dependency points inward toward the domain; `scripts/check-clean-architecture.mjs` enforces it in CI.
 
-  subgraph L2["Layer 2 — Application (src/application)"]
-    AOP["AOP Decorators<br/>(Logging, Authorization)"]
-    UC["10 Use Cases<br/>(ICommandService&lt;TCommand, TResult&gt;)"]
-    PORTS["Application Ports<br/>(Repositories, ILevelExistencePort, Security, Logger)"]
-  end
+### Class Diagram
 
-  subgraph L1["Layer 1 — Domain (src/domain)"]
-    DOM["Entities, Value Objects, DomainError Hierarchy,<br/>ProgressRecord&lt;TEntry&gt;, StoredLevel&lt;TConfig&gt;,<br/>IBoardShapeSpec, ILevelValidator&lt;TConfig&gt;, IRankingPolicy"]
-  end
+<p align="center">
+  <a href="docs/images/backend-class-diagram.png"><img src="docs/images/backend-class-diagram.png" alt="Backend UML class diagram" width="100%"></a>
+</p>
+<p align="center"><sub>Open the image for full resolution. Editable source: <a href="docs/backend_class_diagram.drawio"><code>docs/backend_class_diagram.drawio</code></a></sub></p>
 
-  HTTP --> CTRL
-  CTRL --> AOP
-  AOP --> UC
-  UC --> PORTS
-  UC --> DOM
-  SQLA -. implements .-> PORTS
-  SQLA --> SQLP
-  PG -. implements .-> SQLP
-  SEC -. implements .-> PORTS
-  CLI --> UC
-  CLI --> PG
-```
-
-> **Class Diagram Reference:** An editable UML class diagram is versioned at [`docs/backend_class_diagram.drawio`](docs/backend_class_diagram.drawio). Its visual update to reflect recent additions (such as `ILevelExistencePort`, `GetGameProgressUseCase`, `MigrationRunner`, `LevelSeeder`, and CORS middleware) will be completed in a dedicated PR.
+Both diagrams use the same colors per layer as the [game client's diagrams](https://github.com/Brillem/hexablock-suite-app#architecture): domain in yellow or red, application in purple, adapters in green and infrastructure in blue or grey.
 
 ### Architectural Decision — SQL Repository Adapters in Layer 3
 
